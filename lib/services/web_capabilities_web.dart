@@ -23,6 +23,9 @@ external void _paladinSetPlatformViewsInteractive(JSBoolean interactive);
 @JS('paladinTryCloseWindow')
 external JSBoolean _paladinTryCloseWindow();
 
+@JS('paladinRedirectToUrl')
+external JSBoolean _paladinRedirectToUrl(JSString url);
+
 class WebCapabilities {
   static Future<WebBrowserCapabilities> getCapabilities() async {
     try {
@@ -114,6 +117,14 @@ class WebCapabilities {
   static bool tryCloseWindow() {
     try {
       return _paladinTryCloseWindow().toDart;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool redirectToUrl(String url) {
+    try {
+      return _paladinRedirectToUrl(url.toJS).toDart;
     } catch (_) {
       return false;
     }

@@ -419,3 +419,19 @@ window.paladinTryCloseWindow = function () {
   } catch (_) {}
   return Boolean(window.closed);
 };
+
+window.paladinRedirectToUrl = function (url) {
+  try {
+    const target = String(url || '').trim();
+    if (!/^https?:\/\//i.test(target)) return false;
+    window.location.replace(target);
+    return true;
+  } catch (_) {
+    try {
+      window.location.href = String(url || '');
+      return true;
+    } catch (__) {
+      return false;
+    }
+  }
+};

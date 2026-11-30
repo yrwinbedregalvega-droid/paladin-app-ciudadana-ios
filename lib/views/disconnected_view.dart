@@ -121,12 +121,13 @@ class DisconnectedView extends ConsumerWidget {
               ElevatedButton.icon(
                 onPressed: () async {
                   if (kIsWeb) {
-                    final closed = WebCapabilities.tryCloseWindow();
-                    if (!closed && context.mounted) {
+                    if (!WebCapabilities.redirectToUrl('https://www.google.com') &&
+                        !WebCapabilities.tryCloseWindow() &&
+                        context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'El navegador bloqueó el cierre automático. Puedes cerrar esta pestaña manualmente; las notificaciones seguirán en escucha.',
+                            'Puedes cerrar esta pestaña o ventana manualmente; las notificaciones seguirán en escucha.',
                           ),
                         ),
                       );

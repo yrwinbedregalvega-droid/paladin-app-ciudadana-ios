@@ -325,28 +325,42 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     super.dispose();
   }
 
-  Future<void> _exitToDisconnectedView({bool showRestSnackBar = true}) async {
+  static const String _webExitRedirectUrl = 'https://www.google.com';
+
+  Future<void> _exitToDisconnectedView({bool showRestSnackBar = true, bool isManualExit = false}) async {
     if (!mounted) return;
     InactivityTimerService().dispose();
     WebsocketService().closeVoluntarily();
-    if (showRestSnackBar) {
-      rootScaffoldMessengerKey.currentState?.showSnackBar(
-        const SnackBar(content: Text('Aplicación puesta en reposo.')),
-      );
-    }
     if (_isAndroidNative) {
+      if (showRestSnackBar) {
+        rootScaffoldMessengerKey.currentState?.showSnackBar(
+          const SnackBar(content: Text('Aplicación puesta en reposo.')),
+        );
+      }
       // Cierra la interfaz gráfica por completo usando código nativo Android (ntfy sigue activo)
       await _platformChannel.invokeMethod('closeApp');
       return;
     }
     if (_isIosNative) {
+      if (showRestSnackBar) {
+        rootScaffoldMessengerKey.currentState?.showSnackBar(
+          const SnackBar(content: Text('Aplicación puesta en reposo.')),
+        );
+      }
       final closed = await IosPushService().closeApp();
       if (closed || !mounted) return;
     } else if (kIsWeb) {
-      final closed = WebCapabilities.tryCloseWindow();
-      if (closed || !mounted) return;
+      if (isManualExit && WebCapabilities.redirectToUrl(_webExitRedirectUrl)) {
+        return;
+      }
+      if (WebCapabilities.tryCloseWindow() || !mounted) return;
     }
     if (!mounted) return;
+    if (showRestSnackBar) {
+      rootScaffoldMessengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('Aplicación puesta en reposo.')),
+      );
+    }
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const DisconnectedView()),
       (route) => false,
@@ -369,7 +383,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
             child: const Text('Cancelar', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           ElevatedButton(
-            onPressed: () => _exitToDisconnectedView(showRestSnackBar: true),
+            onPressed: () => _exitToDisconnectedView(showRestSnackBar: true, isManualExit: true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Sí, Salir'),
           ),

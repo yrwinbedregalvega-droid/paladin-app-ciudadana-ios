@@ -24,4 +24,6 @@ class WebCapabilities {
   static void setPlatformViewsInteractive(bool interactive) {}
 
   static bool tryCloseWindow() => false;
+
+  static bool redirectToUrl(String url) => false;
 }

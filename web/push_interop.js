@@ -150,14 +150,17 @@ window.paladinSyncWebTheme = function (primaryHex, appName, isLightBar) {
       appleBarMeta.setAttribute('content', 'black-translucent');
 
       if (cleanName) {
-        document.title = cleanName + ' - App Ciudadana';
+        const pwaName = typeof window.__paladinResolvePwaName === 'function'
+          ? window.__paladinResolvePwaName(cleanName)
+          : (!cleanName || /^palad[ií]n(\s+v?\d+(\.\d+)*)?$/i.test(cleanName) ? 'App Ciudadana' : cleanName);
+        document.title = pwaName === 'App Ciudadana' ? 'App Ciudadana' : (pwaName + ' - App Ciudadana');
         let appleTitle = document.head.querySelector('meta[name="apple-mobile-web-app-title"]');
         if (!appleTitle) {
           appleTitle = document.createElement('meta');
           appleTitle.name = 'apple-mobile-web-app-title';
           document.head.appendChild(appleTitle);
         }
-        appleTitle.setAttribute('content', cleanName);
+        appleTitle.setAttribute('content', pwaName.slice(0, 18));
       }
     }
 
@@ -420,6 +423,12 @@ window.paladinTryCloseWindow = function () {
   return Boolean(window.closed);
 };
 
+window.paladinReloadApp = function () {
+  try {
+    window.location.reload();
+  } catch (_) {}
+};
+
 window.paladinRedirectToUrl = function (url) {
   try {
     const target = String(url || '').trim();
@@ -435,3 +444,15 @@ window.paladinRedirectToUrl = function (url) {
     }
   }
 };
+
+// Pre-registrar Service Worker tras finalizar la carga inicial para cachear motor/activos
+// sin competir por ancho de banda durante el primer arranque ni solicitar permiso Push prematuro.
+if (typeof window !== 'undefined' && typeof navigator !== 'undefined' && 'serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      try {
+        navigator.serviceWorker.register('/ciudadana/sw.js', { scope: '/ciudadana/' }).catch(function () { });
+      } catch (_) { }
+    }, 1200);
+  }, { once: true });
+}

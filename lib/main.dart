@@ -218,6 +218,14 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
     InactivityTimerService().resetTimer();
   }
 
+  String _resolveAppWindowTitle(String rawName) {
+    final clean = rawName.trim();
+    final isDefault = clean.isEmpty ||
+        RegExp(r'^palad[ií]n(\s+v?\d+(\.\d+)*)?$', caseSensitive: false)
+            .hasMatch(clean);
+    return isDefault ? 'App Ciudadana' : '$clean - App Ciudadana';
+  }
+
   @override
   Widget build(BuildContext context) {
     final brandConfig = ref.watch(brandConfigProvider);
@@ -245,7 +253,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
         child: MaterialApp(
           scaffoldMessengerKey: rootScaffoldMessengerKey,
           navigatorObservers: kIsWeb ? [_webModalObserver] : const [],
-          title: '${brandConfig.appName} - App Ciudadana',
+          title: _resolveAppWindowTitle(brandConfig.appName),
           debugShowCheckedModeBanner: false,
           theme: ThemeData(
             brightness: isDarkSurface ? Brightness.dark : Brightness.light,
@@ -266,7 +274,7 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
             scaffoldBackgroundColor: surfaceColor,
             useMaterial3: true,
             fontFamily: 'Inter',
-            fontFamilyFallback: const ['NotoSans', 'NotoColorEmoji'],
+            fontFamilyFallback: const ['NotoSans'],
           ),
           home: const StartupController(),
         ),

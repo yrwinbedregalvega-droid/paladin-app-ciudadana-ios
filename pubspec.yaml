@@ -55,9 +55,6 @@ flutter:
           weight: 400
         - asset: assets/fonts/NotoSans-Bold.ttf
           weight: 700
-    - family: NotoColorEmoji
-      fonts:
-        - asset: assets/fonts/NotoColorEmoji.ttf
 
 
 

@@ -41,7 +41,7 @@ class _AlertsViewState extends ConsumerState<AlertsView> {
     if (!mounted) return;
     setState(() => _activatingPush = false);
     final msg = res == 'OK'
-        ? '✓ Notificaciones activadas correctamente.'
+        ? 'Notificaciones activadas correctamente.'
         : (res == 'DENIED'
             ? 'Permiso de notificaciones bloqueado en el navegador.'
             : 'No se pudo activar notificaciones ($res).');
@@ -74,7 +74,7 @@ class _AlertsViewState extends ConsumerState<AlertsView> {
             SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Para alertas Push en iPhone incluso con pantalla apagada, toca Compartir → Añadir a pantalla de inicio.',
+                'Para alertas Push en iPhone incluso con pantalla apagada, toca Compartir > Añadir a pantalla de inicio.',
                 style: TextStyle(fontSize: 12, color: Color(0xFF0C4A6E), height: 1.3),
               ),
             ),

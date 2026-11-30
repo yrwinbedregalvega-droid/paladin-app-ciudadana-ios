@@ -36,9 +36,11 @@
 
   <title>App Ciudadana</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="flutter_bootstrap.js" as="script" fetchpriority="high">
+  <link rel="preload" href="assets/assets/fonts/inter-v20-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 
-  <!-- MapLibre GL JS for Flutter Web -->
-  <script src="/libs/maplibre-gl.js" defer></script>
+  <!-- MapLibre GL JS for Flutter Web (prioridad baja para no competir con el arranque inicial) -->
+  <script src="/libs/maplibre-gl.js" defer fetchpriority="low"></script>
   <link href="/libs/maplibre-gl.css" rel="stylesheet" media="print" onload="this.media='all'">
 
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
@@ -78,19 +80,27 @@
     }
   </style>
   <script>
+    window.__paladinResolvePwaName = function (rawName) {
+      var clean = String(rawName || '').trim();
+      if (!clean || /^palad[ií]n(\s+v?\d+(\.\d+)*)?$/i.test(clean)) {
+        return 'App Ciudadana';
+      }
+      return clean;
+    };
+
     window.__paladinApplyInitialBrand = function (cfg) {
       try {
         if (!cfg || typeof cfg !== 'object') return false;
         var appliedAny = false;
 
         if (cfg.app_name || cfg.appName) {
-          var cleanName = String(cfg.app_name || cfg.appName).trim();
-          if (cleanName) {
-            document.title = cleanName + ' - App Ciudadana';
-            var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
-            if (appleTitle) appleTitle.setAttribute('content', cleanName);
-            appliedAny = true;
-          }
+          var cleanName = window.__paladinResolvePwaName(cfg.app_name || cfg.appName);
+          document.title = cleanName === 'App Ciudadana'
+            ? 'App Ciudadana'
+            : (cleanName + ' - App Ciudadana');
+          var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+          if (appleTitle) appleTitle.setAttribute('content', cleanName.slice(0, 18));
+          appliedAny = true;
         }
 
         var colorMode = String(cfg.color_mode || 'unified').trim().toLowerCase();

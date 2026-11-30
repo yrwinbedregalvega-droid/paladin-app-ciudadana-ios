@@ -1,5 +1,10 @@
-import 'dart:html' as html;
+import 'dart:js_interop';
+
+@JS('paladinReloadApp')
+external void _paladinReloadApp();
 
 void reloadApp() {
-  html.window.location.reload();
+  try {
+    _paladinReloadApp();
+  } catch (_) {}
 }

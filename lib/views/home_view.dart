@@ -278,13 +278,24 @@ class _HomeViewState extends ConsumerState<HomeView> with SingleTickerProviderSt
                   const SizedBox(height: kIsWeb ? 16 : 28),
                   Column(
                     children: [
-                      Text(
-                        kIsWeb
-                            ? '🛰️ Ubicación GPS lista en navegador'
-                            : (defaultTargetPlatform == TargetPlatform.iOS
-                                ? '🛰️ GPS listo para emergencias'
-                                : '🛰️ GPS activo en segundo plano'),
-                        style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 14),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.gps_fixed_rounded, size: 15, color: Colors.green),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              kIsWeb
+                                  ? 'Ubicación GPS lista en navegador'
+                                  : (defaultTargetPlatform == TargetPlatform.iOS
+                                      ? 'GPS listo para emergencias'
+                                      : 'GPS activo en segundo plano'),
+                              style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 14),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(

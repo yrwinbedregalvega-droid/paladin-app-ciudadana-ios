@@ -8,7 +8,7 @@ import '../services/ios_push_service.dart';
 import '../services/web_capabilities.dart';
 import '../services/websocket_service.dart';
 import 'main_navigation.dart';
-import 'stub_reload.dart' if (dart.library.html) 'web_reload.dart';
+import 'stub_reload.dart' if (dart.library.js_interop) 'web_reload.dart';
 
 class DisconnectedView extends ConsumerWidget {
   const DisconnectedView({super.key});

@@ -288,23 +288,51 @@ class _SosActiveViewState extends ConsumerState<SosActiveView> {
                             )
                           else
                             ...sosState.sosStatusUpdates.map(
-                              (update) => Padding(
-                                padding: const EdgeInsets.only(bottom: 3.0),
-                                child: Text(
-                                  update,
-                                  style: TextStyle(
-                                    color: update.startsWith('❌')
-                                        ? Colors.redAccent
-                                        : update.startsWith('⚠')
-                                            ? Colors.amberAccent
-                                            : update.startsWith('✓')
-                                                ? Colors.greenAccent
-                                                : Colors.white,
-                                    fontWeight: update.startsWith('✓') ? FontWeight.bold : FontWeight.normal,
-                                    fontSize: 13,
+                              (update) {
+                                final isError = update.startsWith('[ERROR] ') || update.startsWith('❌');
+                                final isWarn = update.startsWith('[AVISO] ') || update.startsWith('⚠');
+                                final isOk = update.startsWith('[OK] ') || update.startsWith('✓');
+                                final cleanText = update
+                                    .replaceFirst(RegExp(r'^(\[(ERROR|AVISO|OK)\]\s*|[❌⚠✓]\s*)'), '');
+                                final color = isError
+                                    ? Colors.redAccent
+                                    : isWarn
+                                        ? Colors.amberAccent
+                                        : isOk
+                                            ? Colors.greenAccent
+                                            : Colors.white;
+                                final IconData? prefixIcon = isError
+                                    ? Icons.error_outline
+                                    : isWarn
+                                        ? Icons.warning_amber_rounded
+                                        : isOk
+                                            ? Icons.check_circle_outline
+                                            : null;
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 4.0),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      if (prefixIcon != null) ...[
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 1.5, right: 6.0),
+                                          child: Icon(prefixIcon, size: 15, color: color),
+                                        ),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          cleanText,
+                                          style: TextStyle(
+                                            color: color,
+                                            fontWeight: isOk ? FontWeight.bold : FontWeight.normal,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                              ),
+                                );
+                              },
                             ),
                           if (!kIsWeb && sosState.isOfflineQueued) ...[
                             const SizedBox(height: 10),

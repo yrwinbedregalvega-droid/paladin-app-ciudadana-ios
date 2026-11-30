@@ -97,10 +97,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
           content: Text(
             isIos
                 ? 'Safari necesita permiso de ubicación para enviar tus coordenadas en una emergencia.\n\n'
-                    'En iPhone puedes habilitarlo tocando el ícono "aA" o candado en la barra de Safari → '
-                    'Configuración del sitio web → Ubicación → Permitir (y verifica Ajustes → Privacidad → Localización).'
+                    'En iPhone puedes habilitarlo tocando el ícono "aA" o candado en la barra de Safari > '
+                    'Configuración del sitio web > Ubicación > Permitir (y verifica Ajustes > Privacidad > Localización).'
                 : 'El navegador necesita permiso de ubicación para enviar tus coordenadas en una emergencia.\n\n'
-                    'Puedes habilitarlo tocando el ícono de candado/ajustes junto a la barra de direcciones → Permisos → Ubicación.',
+                    'Puedes habilitarlo tocando el ícono de candado/ajustes junto a la barra de direcciones > Permisos > Ubicación.',
           ),
           actions: [
             TextButton(
@@ -373,7 +373,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
                                   Icons.notifications_active,
                                   'Notificaciones',
                                   isIosTab
-                                      ? 'En iPhone, agrega esta web a la Pantalla de Inicio (Compartir → Añadir a pantalla de inicio) para recibir alertas Push.'
+                                      ? 'En iPhone, agrega esta web a la Pantalla de Inicio (Compartir > Añadir a pantalla de inicio) para recibir alertas Push.'
                                       : 'Para recibir alertas y avisos oficiales en tiempo real.',
                                   primaryColor,
                                   badgeLabel: notificationBadge,
@@ -417,7 +417,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
                                   SizedBox(width: 10),
                                   Expanded(
                                     child: Text(
-                                      'Safari en iPhone: puedes usar el botón SOS y el mapa de inmediato. Para activar notificaciones Push en pantalla bloqueada, toca Compartir → Añadir a pantalla de inicio.',
+                                      'Safari en iPhone: puedes usar el botón SOS y el mapa de inmediato. Para activar notificaciones Push en pantalla bloqueada, toca Compartir > Añadir a pantalla de inicio.',
                                       style: TextStyle(
                                         fontSize: 12.5,
                                         color: Color(0xFF0C4A6E),

@@ -502,7 +502,7 @@ class _ReportFormState extends ConsumerState<_ReportForm> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: ref.read(brandConfigProvider).effectiveSecondaryColor,
-          content: Text('✓ ${result['message'] ?? 'Reporte enviado con éxito'}'),
+          content: Text('${result['message'] ?? 'Reporte enviado con éxito'}'),
         ),
       );
     }

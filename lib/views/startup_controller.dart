@@ -58,7 +58,7 @@ class _StartupControllerState extends ConsumerState<StartupController> {
 
     final splashDelayMs = launchedFromAlertNotification
         ? 350
-        : (kIsWeb ? 1150 : 1850);
+        : (kIsWeb ? 450 : 1850);
     await Future.delayed(Duration(milliseconds: splashDelayMs));
 
     if (mounted) {

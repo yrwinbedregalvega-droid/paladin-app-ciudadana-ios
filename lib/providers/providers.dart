@@ -120,7 +120,7 @@ class SosNotifier extends StateNotifier<SosState> {
             resolvedMessage: msg,
             sosStatusUpdates: [
               ...state.sosStatusUpdates,
-              '✓ $msg'
+              '[OK] $msg'
             ],
           );
         }
@@ -224,7 +224,7 @@ class SosNotifier extends StateNotifier<SosState> {
             offlineSmsPayload: smsFallbackPayload,
             sosStatusUpdates: [
               ...state.sosStatusUpdates,
-              '✓ Alerta #$alertId recibida por la Central.',
+              '[OK] Alerta #$alertId recibida por la Central.',
               'Despachando unidades y abriendo video bidireccional...'
             ],
           );
@@ -243,7 +243,7 @@ class SosNotifier extends StateNotifier<SosState> {
           offlineSmsPayload: smsFallbackPayload,
           sosStatusUpdates: [
             ...state.sosStatusUpdates,
-            '⚠ Sin conexión de datos. SOS cifrado en cola de reenvío automático.',
+            '[AVISO] Sin conexión de datos. SOS cifrado en cola de reenvío automático.',
             'Usa el botón SMS Táctico inferior si requieres auxilio inmediato por señal 2G.'
           ],
         );
@@ -254,7 +254,7 @@ class SosNotifier extends StateNotifier<SosState> {
         isConnecting: false,
         sosStatusUpdates: [
           ...state.sosStatusUpdates,
-          '❌ Error al contactar central: $e'
+          '[ERROR] Error al contactar central: $e'
         ],
       );
     }
@@ -353,7 +353,7 @@ class SosNotifier extends StateNotifier<SosState> {
           if (data['type'] == 'sos_status_update') {
             final msg = data['payload']?['message'] ?? 'Actualización recibida';
             state = state.copyWith(
-              sosStatusUpdates: [...state.sosStatusUpdates, '✓ $msg'],
+              sosStatusUpdates: [...state.sosStatusUpdates, '[OK] $msg'],
             );
           } else if (data['type'] == 'alert_resolved') {
             final msg = data['message'] ?? 'La emergencia ha sido marcada como RESUELTA por la Central de Monitoreo.';
@@ -362,7 +362,7 @@ class SosNotifier extends StateNotifier<SosState> {
               resolvedMessage: msg,
               sosStatusUpdates: [
                 ...state.sosStatusUpdates,
-                '✓ $msg'
+                '[OK] $msg'
               ],
             );
           } else if (data['type'] == 'signal' && data['source'] == 'central') {
@@ -1127,7 +1127,7 @@ class WelfareNotifier extends StateNotifier<WelfareState> {
           verificationStatus: state.verificationStatus ?? 'PENDING_CALL',
           selfConfirmedSafe: true,
           message:
-              '✓ Confirmación enviada a la Central (#${alertId ?? state.pendingAlertId ?? ""}). Esta alerta permanecerá abierta hasta que el operador valide y confirme el cierre.',
+              'Confirmación enviada a la Central (#${alertId ?? state.pendingAlertId ?? ""}). Esta alerta permanecerá abierta hasta que el operador valide y confirme el cierre.',
         );
         return true;
       }

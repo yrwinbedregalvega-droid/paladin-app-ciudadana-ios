@@ -49,7 +49,7 @@ class _WelfareViewState extends ConsumerState<WelfareView> {
         SnackBar(
           content: Text(
             ok
-                ? '✓ Confirmación enviada. La alerta se cerrará cuando la Central confirme tu bienestar.'
+                ? 'Confirmación enviada. La alerta se cerrará cuando la Central confirme tu bienestar.'
                 : 'No se pudo enviar tu confirmación. Verifica tu conexión e inténtalo nuevamente.',
           ),
         ),
@@ -103,7 +103,7 @@ class _WelfareViewState extends ConsumerState<WelfareView> {
     if (mounted) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✓ Monitoreo de bienestar cancelado con éxito.')),
+        const SnackBar(content: Text('Monitoreo de bienestar cancelado con éxito.')),
       );
     }
   }

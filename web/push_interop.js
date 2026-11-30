@@ -68,11 +68,23 @@ window.paladinGetBrowserInfo = function () {
 let _paladinAudioUnlocked = false;
 let _paladinAudioCtx = null;
 
+function _paladinAudioUnlockHandler() {
+  window.paladinUnlockAudio();
+  if (_paladinAudioUnlocked) {
+    ['touchend', 'click', 'keydown'].forEach(function (evtName) {
+      window.removeEventListener(evtName, _paladinAudioUnlockHandler, { capture: true });
+    });
+  }
+}
+
 window.paladinUnlockAudio = function () {
   if (_paladinAudioUnlocked) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) {
+      _paladinAudioUnlocked = true;
+      return;
+    }
     if (!_paladinAudioCtx) {
       _paladinAudioCtx = new AudioCtx();
     }
@@ -90,12 +102,155 @@ window.paladinUnlockAudio = function () {
   } catch (e) { }
 };
 
-// Desbloquear audio WebKit/Chromium al primer gesto del usuario
+// Desbloquear audio WebKit/Chromium al primer gesto del usuario y retirar listeners después
 ['touchend', 'click', 'keydown'].forEach(function (evtName) {
-  window.addEventListener(evtName, function () {
-    window.paladinUnlockAudio();
-  }, { passive: true, capture: true });
+  window.addEventListener(evtName, _paladinAudioUnlockHandler, { passive: true, capture: true });
 });
+
+let _paladinLastTheme = null;
+
+window.paladinSyncWebTheme = function (primaryHex, appName, isLightBar) {
+  try {
+    let hex = String(primaryHex || '').trim();
+    if (!hex) return;
+    if (hex.charAt(0) !== '#') hex = '#' + hex;
+    if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+    hex = hex.toUpperCase();
+
+    const cleanName = String(appName || '').trim();
+    _paladinLastTheme = { hex: hex, appName: cleanName, isLightBar: Boolean(isLightBar) };
+
+    if (document.documentElement) {
+      document.documentElement.style.setProperty('--paladin-splash-bg', hex);
+      document.documentElement.style.backgroundColor = hex;
+    }
+    if (document.body) {
+      document.body.style.backgroundColor = hex;
+    }
+
+    if (document.head) {
+      // Eliminar meta tags condicionados por prefers-color-scheme para que nunca sobrescriban el tema
+      const oldMetas = document.head.querySelectorAll('meta[name="theme-color"]');
+      for (let i = 0; i < oldMetas.length; i++) {
+        oldMetas[i].parentNode.removeChild(oldMetas[i]);
+      }
+      // Re-insertar un <meta name="theme-color"> fresco fuerza el repintado inmediato en Safari iOS y Chrome Android
+      const meta = document.createElement('meta');
+      meta.id = 'paladin-theme-color';
+      meta.name = 'theme-color';
+      meta.content = hex;
+      document.head.appendChild(meta);
+
+      let appleBarMeta = document.head.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+      if (!appleBarMeta) {
+        appleBarMeta = document.createElement('meta');
+        appleBarMeta.name = 'apple-mobile-web-app-status-bar-style';
+        document.head.appendChild(appleBarMeta);
+      }
+      appleBarMeta.setAttribute('content', 'black-translucent');
+
+      if (cleanName) {
+        document.title = cleanName + ' - App Ciudadana';
+        let appleTitle = document.head.querySelector('meta[name="apple-mobile-web-app-title"]');
+        if (!appleTitle) {
+          appleTitle = document.createElement('meta');
+          appleTitle.name = 'apple-mobile-web-app-title';
+          document.head.appendChild(appleTitle);
+        }
+        appleTitle.setAttribute('content', cleanName);
+      }
+    }
+
+    try {
+      localStorage.setItem('paladin_web_theme_v1', JSON.stringify({
+        hex: hex,
+        appName: cleanName,
+        isLightBar: Boolean(isLightBar)
+      }));
+    } catch (_) { }
+  } catch (_) { }
+};
+
+window.paladinSetPlatformViewsInteractive = function (interactive) {
+  try {
+    if (document.body) {
+      document.body.classList.toggle('paladin-modal-open', !interactive);
+    }
+  } catch (_) { }
+};
+
+(function setupSafariViewportRecovery() {
+  function isTextInputFocused() {
+    try {
+      const el = document.activeElement;
+      if (!el) return false;
+      const tag = (el.tagName || '').toUpperCase();
+      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(el.isContentEditable);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  let resizeTimer = null;
+  function recoverSafariViewport(reapplyTheme) {
+    try {
+      if (!isTextInputFocused()) {
+        window.scrollTo(0, 0);
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      }
+      if (resizeTimer) clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function () {
+        try {
+          window.dispatchEvent(new Event('resize'));
+        } catch (_) { }
+      }, 120);
+      if (reapplyTheme && _paladinLastTheme) {
+        window.paladinSyncWebTheme(
+          _paladinLastTheme.hex,
+          _paladinLastTheme.appName,
+          _paladinLastTheme.isLightBar
+        );
+      }
+    } catch (_) { }
+  }
+
+  window.addEventListener('focusout', function () {
+    setTimeout(function () { recoverSafariViewport(false); }, 120);
+  }, { passive: true });
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      recoverSafariViewport(true);
+    }
+  });
+
+  window.addEventListener('orientationchange', function () {
+    setTimeout(function () { recoverSafariViewport(true); }, 200);
+  }, { passive: true });
+
+  window.addEventListener('pageshow', function (evt) {
+    if (evt && evt.persisted) {
+      window.location.reload();
+    } else {
+      recoverSafariViewport(true);
+    }
+  });
+
+  if (window.visualViewport) {
+    let vvTimer = null;
+    function onVisualViewportChange() {
+      if (vvTimer) clearTimeout(vvTimer);
+      vvTimer = setTimeout(function () {
+        if (!isTextInputFocused() && (window.scrollY !== 0 || window.scrollX !== 0)) {
+          window.scrollTo(0, 0);
+        }
+      }, 100);
+    }
+    window.visualViewport.addEventListener('scroll', onVisualViewportChange, { passive: true });
+    window.visualViewport.addEventListener('resize', onVisualViewportChange, { passive: true });
+  }
+})();
 
 window.paladinRequestGeolocation = function () {
   return new Promise(function (resolve) {

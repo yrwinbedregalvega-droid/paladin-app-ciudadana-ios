@@ -60,7 +60,10 @@ class WebsocketService {
     if (_isManuallyClosed) return;
 
     if (_channel != null) {
-      _channel!.sink.close();
+      try {
+        _channel!.sink.close();
+      } catch (_) {}
+      _channel = null;
     }
 
     try {
@@ -152,13 +155,18 @@ class WebsocketService {
     _isManuallyClosed = true;
     _isConnected = false;
     _reconnectTimer?.cancel();
-    _channel?.sink.close(1000, "Cierre voluntario");
+    try {
+      _channel?.sink.close(1000, "Cierre voluntario");
+    } catch (_) {}
     _channel = null;
   }
 
   void dispose() {
     _reconnectTimer?.cancel();
-    _channel?.sink.close();
+    try {
+      _channel?.sink.close();
+    } catch (_) {}
+    _channel = null;
     _officialAlertController.close();
     _systemWarningController.close();
     _newAlertController.close();

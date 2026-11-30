@@ -311,9 +311,11 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: buildSystemUiOverlayStyle(primaryColor),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: primaryColor,
         body: SafeArea(
-          child: Center(
+          child: ColoredBox(
+            color: Colors.white,
+            child: Center(
             child: Container(
               constraints: const BoxConstraints(maxWidth: 800),
               child: Column(
@@ -479,6 +481,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

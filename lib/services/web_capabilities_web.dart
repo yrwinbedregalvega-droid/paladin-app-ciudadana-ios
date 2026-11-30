@@ -14,6 +14,12 @@ external JSPromise<JSAny?> _paladinRequestCameraAndMic();
 @JS('paladinUnlockAudio')
 external void _paladinUnlockAudio();
 
+@JS('paladinSyncWebTheme')
+external void _paladinSyncWebTheme(JSString primaryHex, JSString appName, JSBoolean isLightBar);
+
+@JS('paladinSetPlatformViewsInteractive')
+external void _paladinSetPlatformViewsInteractive(JSBoolean interactive);
+
 class WebCapabilities {
   static Future<WebBrowserCapabilities> getCapabilities() async {
     try {
@@ -83,6 +89,22 @@ class WebCapabilities {
   static void unlockWebAudio() {
     try {
       _paladinUnlockAudio();
+    } catch (_) {}
+  }
+
+  static void syncWebTheme({
+    required String primaryHex,
+    required String appName,
+    required bool isLightBar,
+  }) {
+    try {
+      _paladinSyncWebTheme(primaryHex.toJS, appName.toJS, isLightBar.toJS);
+    } catch (_) {}
+  }
+
+  static void setPlatformViewsInteractive(bool interactive) {
+    try {
+      _paladinSetPlatformViewsInteractive(interactive.toJS);
     } catch (_) {}
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../main.dart';
 import '../services/websocket_service.dart';
 import '../services/inactivity_timer_service.dart';
+import '../services/ios_push_service.dart';
 import '../services/push_service.dart';
 import '../providers/api_providers.dart';
 import '../providers/providers.dart';
@@ -30,12 +31,14 @@ class MainNavigation extends ConsumerStatefulWidget {
 class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBindingObserver {
   static const MethodChannel _platformChannel = MethodChannel('com.paladin/app');
   bool get _isAndroidNative => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  bool get _isIosNative => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   StreamSubscription? _resolvedSub;
   StreamSubscription? _officialAlertSub;
   StreamSubscription? _welfareExpiredSub;
   StreamSubscription? _welfareConfirmedSafeSub;
   StreamSubscription? _welfareDispatchApprovedSub;
   StreamSubscription? _pushClickSub;
+  StreamSubscription<String>? _iosNavSub;
 
   void _openAlertsSection() {
     if (!mounted) return;
@@ -60,15 +63,23 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   }
 
   Future<void> _consumeNativeNotificationNavigation() async {
-    if (!_isAndroidNative) return;
-    try {
-      final target = await _platformChannel.invokeMethod<String>('consumePendingNavigation');
+    if (_isAndroidNative) {
+      try {
+        final target = await _platformChannel.invokeMethod<String>('consumePendingNavigation');
+        if (target == 'alerts') {
+          _openAlertsSection();
+        } else if (target == 'welfare') {
+          _openWelfareSection();
+        }
+      } catch (_) {}
+    } else if (_isIosNative) {
+      final target = await IosPushService().consumePendingNavigation();
       if (target == 'alerts') {
         _openAlertsSection();
       } else if (target == 'welfare') {
         _openWelfareSection();
       }
-    } catch (_) {}
+    }
   }
 
   @override
@@ -110,21 +121,25 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
       _openAlertsSection();
     });
 
+    if (_isIosNative) {
+      _iosNavSub = IosPushService().onNavigateTarget.listen((target) {
+        if (target == 'welfare') {
+          _openWelfareSection();
+        } else {
+          _openAlertsSection();
+        }
+      });
+    }
+
     InactivityTimerService().onTimeout = () {
-      if (!mounted) return;
-      WebsocketService().closeVoluntarily();
-      if (_isAndroidNative) {
-        _platformChannel.invokeMethod('closeApp');
-      } else {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const DisconnectedView()),
-        );
-      }
+      _exitToDisconnectedView(showRestSnackBar: false);
     };
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_isAndroidNative) {
         _platformChannel.invokeMethod('startVigilante', {'sseUrl': '$baseUrl/ntfy/alertas_paladin/sse'});
+        _consumeNativeNotificationNavigation();
+      } else if (_isIosNative) {
         _consumeNativeNotificationNavigation();
       }
     });
@@ -305,7 +320,28 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     _welfareConfirmedSafeSub?.cancel();
     _welfareDispatchApprovedSub?.cancel();
     _pushClickSub?.cancel();
+    _iosNavSub?.cancel();
     super.dispose();
+  }
+
+  void _exitToDisconnectedView({bool showRestSnackBar = true}) {
+    if (!mounted) return;
+    InactivityTimerService().dispose();
+    WebsocketService().closeVoluntarily();
+    if (showRestSnackBar) {
+      rootScaffoldMessengerKey.currentState?.showSnackBar(
+        const SnackBar(content: Text('Aplicación puesta en reposo.')),
+      );
+    }
+    if (_isAndroidNative) {
+      // Cierra la interfaz gráfica por completo usando código nativo Android
+      _platformChannel.invokeMethod('closeApp');
+    } else {
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (_) => const DisconnectedView()),
+        (route) => false,
+      );
+    }
   }
 
   void _showExitConfirmation(BuildContext context, Color primaryColor) {
@@ -324,21 +360,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
             child: const Text('Cancelar', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
           ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              WebsocketService().closeVoluntarily();
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Aplicación puesta en reposo.')),
-              );
-              if (_isAndroidNative) {
-                // Cierra la interfaz gráfica por completo usando código nativo Android
-                _platformChannel.invokeMethod('closeApp');
-              } else {
-                Navigator.of(context).pushReplacement(
-                  MaterialPageRoute(builder: (_) => const DisconnectedView()),
-                );
-              }
-            },
+            onPressed: () => _exitToDisconnectedView(showRestSnackBar: true),
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
             child: const Text('Sí, Salir'),
           ),
@@ -360,7 +382,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     final List<Widget> pages = [
       const HomeView(),
       _visitedPages.contains(1) ? const AlertsView() : const SizedBox.shrink(),
-      _visitedPages.contains(2) ? const MapView() : const SizedBox.shrink(),
+      (kIsWeb ? selectedIndex == 2 : _visitedPages.contains(2)) ? const MapView() : const SizedBox.shrink(),
       _visitedPages.contains(3) ? const ReportView() : const SizedBox.shrink(),
       _visitedPages.contains(4) ? const ServicesView() : const SizedBox.shrink(),
     ];
@@ -406,11 +428,13 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
           IconButton(
             icon: const Icon(Icons.power_settings_new, color: Colors.amber),
             tooltip: 'Cerrar App',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () => _showExitConfirmation(context, primaryColor),
           ),
           IconButton(
             icon: const Icon(Icons.account_circle, color: Colors.white, size: 28),
             tooltip: 'Mi Perfil',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: () {
               showModalBottomSheet(
                 context: context,
@@ -429,6 +453,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
+          color: primaryColor,
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: 0.12),

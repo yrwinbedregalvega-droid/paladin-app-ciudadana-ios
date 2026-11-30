@@ -1,16 +1,55 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_ciudadana/main.dart';
 import 'package:app_ciudadana/providers/api_providers.dart';
 import 'package:app_ciudadana/providers/providers.dart';
+import 'package:app_ciudadana/repositories/local_storage_repository.dart';
 import 'package:app_ciudadana/services/inactivity_timer_service.dart';
+import 'package:app_ciudadana/services/ios_push_service.dart';
 import 'package:app_ciudadana/services/push_service.dart';
 import 'package:app_ciudadana/services/tactical_resilience_service.dart';
 import 'package:app_ciudadana/services/web_capabilities.dart';
 import 'package:app_ciudadana/utils/incident_visuals.dart';
+import 'package:app_ciudadana/views/disconnected_view.dart';
+import 'package:app_ciudadana/views/main_navigation.dart';
+import 'package:app_ciudadana/views/startup_controller.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  final Map<String, String> mockSecureStore = <String, String>{};
+  setUpAll(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+      (MethodCall call) async {
+        final args = call.arguments is Map ? Map<String, dynamic>.from(call.arguments as Map) : <String, dynamic>{};
+        final key = args['key']?.toString();
+        switch (call.method) {
+          case 'read':
+            return key != null ? mockSecureStore[key] : null;
+          case 'write':
+            if (key != null) {
+              mockSecureStore[key] = args['value']?.toString() ?? '';
+            }
+            return null;
+          case 'delete':
+            if (key != null) mockSecureStore.remove(key);
+            return null;
+          case 'deleteAll':
+            mockSecureStore.clear();
+            return null;
+          case 'readAll':
+            return Map<String, String>.from(mockSecureStore);
+          default:
+            return null;
+        }
+      },
+    );
+  });
+
   test('buildSystemUiOverlayStyle adapts bar color and icon brightness dynamically', () {
     const darkBrand = Color(0xFF1B3B2B);
     final darkStyle = buildSystemUiOverlayStyle(darkBrand);
@@ -223,5 +262,82 @@ void main() {
     expect(PushService.isTerminalPushStatus('UNSUPPORTED_IOS_TAB'), isTrue);
     expect(PushService.isTerminalPushStatus('UNSUPPORTED'), isTrue);
     expect(PushService.isTerminalPushStatus('ERROR: timeout'), isFalse);
+  });
+
+  test('colorToCssHex formats ARGB colors into uppercase 6-digit hex strings', () {
+    expect(colorToCssHex(const Color(0xFF0F2B5C)), '#0F2B5C');
+    expect(colorToCssHex(const Color(0xFF000A05)), '#000A05');
+    expect(colorToCssHex(const Color(0x801B3B2B)), '#1B3B2B');
+  });
+
+  testWidgets('StartupController renders tactical splash branding during startup', (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'hasCompletedOnboarding': true});
+    await LocalStorageRepository().init();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          brandConfigProvider.overrideWith((ref) => BrandConfigNotifier(skipNetworkInit: true)),
+        ],
+        child: const MaterialApp(home: StartupController()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('PALADÍN'), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 2));
+    InactivityTimerService().dispose();
+  });
+
+  testWidgets(
+    'MainNavigation exit confirmation transitions cleanly to DisconnectedView',
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(430, 932);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      SharedPreferences.setMockInitialValues({'hasCompletedOnboarding': true});
+      await LocalStorageRepository().init();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            brandConfigProvider.overrideWith((ref) => BrandConfigNotifier(skipNetworkInit: true)),
+          ],
+          child: MaterialApp(
+            scaffoldMessengerKey: rootScaffoldMessengerKey,
+            home: const MainNavigation(),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      await tester.tap(find.byIcon(Icons.power_settings_new));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('¿Cerrar Aplicación?'), findsOneWidget);
+      expect(find.text('Sí, Salir'), findsOneWidget);
+
+      await tester.tap(find.text('Sí, Salir'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(DisconnectedView), findsOneWidget);
+      expect(find.text('Te has desconectado'), findsOneWidget);
+    },
+  );
+
+  test('IosPushService.isValidApnsToken accepts 64+ hex tokens and rejects invalid formats', () {
+    expect(IosPushService.isValidApnsToken('a1b2c3d4' * 8), isTrue);
+    expect(IosPushService.isValidApnsToken('F' * 64), isTrue);
+    expect(IosPushService.isValidApnsToken('too-short'), isFalse);
+    expect(IosPushService.isValidApnsToken('z' * 64), isFalse);
+    expect(IosPushService.isValidApnsToken(null), isFalse);
   });
 }

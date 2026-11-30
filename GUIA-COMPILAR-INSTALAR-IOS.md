@@ -12,6 +12,7 @@ No necesitas tener una Mac propia para compilar el `.ipa`:
 2. En GitHub entra a la pestaña **Actions → Build App Ciudadana iOS (.ipa)**.
 3. Haz clic en **Run workflow**:
    * En **`paladin_base_url`** deja `https://ia.paladin.com.pe` (o coloca el dominio HTTPS de tu servidor).
+   * En **`enable_apns`** déjalo **desmarcado (`false`)** si vas a instalar gratis con **Sideloadly / AltServer** (Apple ID gratuito). Solo márcalo en **`true`** al generar la versión oficial firmada con **Apple Developer de una Municipalidad** para habilitar notificaciones *Push* en segundo plano y con la app cerrada.
 4. Espera unos minutos a que finalice el flujo en `macos-latest`.
 5. Al terminar, entra a la ejecución y descarga el artefacto **`paladin-ciudadana-unsigned-ipa`** (contiene `paladin-ciudadana-unsigned.ipa`).
 
@@ -62,7 +63,17 @@ cd ios && pod install --repo-update && cd ..
      ```
 * **Publicación oficial para una Municipalidad (App Store):**
   1. La Municipalidad debe contar con cuenta **Apple Developer Program** como **Organización** (con código D-U-N-S gratuito; las entidades gubernamentales con apps gratuitas pueden solicitar la exoneración anual *Apple Developer Program Membership Fee Waiver* si Apple la habilita para su entidad).
-  2. Si se requiere recibir notificaciones Push con la app cerrada desde App Store, se debe agregar la capacidad **Push Notifications** en Xcode y configurar **APNs** en el backend de Paladín.
+  2. El soporte nativo **APNs** ya está implementado tanto en la app como en el backend (`backend/apns_push.js`) sin depender de Firebase:
+     * En **Xcode** activa `Signing & Capabilities → + Capability → Push Notifications` y `Background Modes → Remote notifications` (o ejecuta el workflow de GitHub Actions con **`enable_apns = true`** antes de firmar y subir a App Store Connect).
+     * En el servidor **Paladín**, copia la llave `.p8` de Apple Developer de la Municipalidad y configura en `.env`:
+       ```env
+       APNS_KEY_ID=TU_KEY_ID
+       APNS_TEAM_ID=TU_TEAM_ID
+       APNS_BUNDLE_ID=pe.com.paladin.appCiudadana
+       APNS_KEY_PATH=/etc/paladin/AuthKey_TU_KEY_ID.p8
+       APNS_USE_SANDBOX=false
+       ```
+       Mientras esas variables estén vacías, el módulo APNs del servidor queda en espera sin afectar Android (`ntfy`), la PWA Web ni la Central.
   3. Genera el `.ipa` oficial firmado con:
      ```bash
      flutter build ipa --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe

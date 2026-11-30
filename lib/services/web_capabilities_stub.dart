@@ -14,4 +14,12 @@ class WebCapabilities {
   }
 
   static void unlockWebAudio() {}
+
+  static void syncWebTheme({
+    required String primaryHex,
+    required String appName,
+    required bool isLightBar,
+  }) {}
+
+  static void setPlatformViewsInteractive(bool interactive) {}
 }

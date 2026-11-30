@@ -25,12 +25,12 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0F2B5C">
-  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F2B5C">
+  <meta id="paladin-theme-color" name="theme-color" content="#0F2B5C">
   <meta name="color-scheme" content="light dark">
   <meta name="apple-mobile-web-app-title" content="App Ciudadana">
   <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="icons/Icon-512.png">
+  <link rel="apple-touch-startup-image" href="splash-ios.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
@@ -49,169 +49,291 @@
 
 
   <style id="splash-screen-style">
-    html, body {
+    html {
       margin: 0;
+      padding: 0;
       width: 100%;
       height: 100%;
-      min-height: 100dvh;
-      min-height: -webkit-fill-available;
-      background-color: var(--paladin-splash-bg, #0F2B5C); /* Tema efectivo de la App Ciudadana (caché) o Paladin Blue */
+      overflow: hidden;
+      background-color: var(--paladin-splash-bg, #0F2B5C);
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--paladin-splash-bg, #0F2B5C);
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+      overscroll-behavior: none;
+    }
+
+    body.paladin-modal-open flt-platform-view,
+    body.paladin-modal-open flt-platform-view-slot,
+    body.paladin-modal-open .maplibregl-map,
+    body.paladin-modal-open .maplibregl-canvas-container {
+      pointer-events: none !important;
+    }
+
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
       display: flex;
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      overflow: hidden; /* Prevents vertical scrolling/bouncing */
-      -webkit-touch-callout: none;
-      overscroll-behavior: none;
-    }
-    
-    #splash {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      width: 100%;
+      background-color: var(--paladin-splash-bg, #0F2B5C);
+      pointer-events: none;
     }
 
-    /* Si está en caché, ocultamos el splash por completo */
-    .is-cached #splash {
-      display: none !important;
-    }
-
-    .progress-container {
-      width: 60%;
-      max-width: 300px;
-      height: 6px;
-      background-color: rgba(255, 255, 255, 0.1);
-      border-radius: 3px;
-      overflow: hidden;
+    .tactical-radar-wrap {
       position: relative;
-      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-      margin-top: 40px;
+      width: 190px;
+      height: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .progress-bar-fill {
-      width: 0%;
-      height: 100%;
-      background: #38bdf8;
-      box-shadow: 0 0 10px #38bdf8;
-      transition: width 0.3s ease-out;
+    .radar-halo {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(
+        circle,
+        rgba(6, 182, 212, 0.24) 0%,
+        rgba(14, 165, 233, 0.07) 65%,
+        transparent 100%
+      );
     }
 
-    .loading-text {
-      margin-top: 15px;
-      color: #94a3b8;
-      font-family: 'Courier New', Courier, monospace;
-      font-size: 13px;
-      letter-spacing: 1px;
+    .radar-ripple {
+      position: absolute;
+      width: 114px;
+      height: 114px;
+      border-radius: 50%;
+      border: 2px solid #22D3EE;
+      box-sizing: border-box;
+      animation: paladinRipple 1.6s ease-out infinite;
+    }
+
+    .radar-inner-ring {
+      position: absolute;
+      width: 137px;
+      height: 137px;
+      border-radius: 50%;
+      border: 1px solid rgba(14, 165, 233, 0.28);
+      box-sizing: border-box;
+    }
+
+    .radar-hud-svg {
+      position: absolute;
+      width: 190px;
+      height: 190px;
+      animation: paladinHudSpin 4.5s linear infinite;
+    }
+
+    #splash-logo-img {
+      width: 108px;
+      height: 108px;
+      object-fit: contain;
+      position: relative;
+      z-index: 2;
+      animation: paladinBreath 1.2s ease-in-out infinite alternate;
+    }
+
+    #splash-brand-title {
+      margin-top: 14px;
+      color: #FFFFFF;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: 6px;
       text-transform: uppercase;
       text-align: center;
+      padding-left: 6px;
     }
 
-    #progress-percent {
-      color: #38bdf8;
-      font-weight: bold;
+    .tactical-progress-track {
+      margin-top: 22px;
+      width: 150px;
+      height: 3.5px;
+      border-radius: 50px;
+      background-color: rgba(0, 0, 0, 0.28);
+      overflow: hidden;
+    }
+
+    #progress-bar-fill {
+      width: 8%;
+      height: 100%;
+      border-radius: 50px;
+      background: linear-gradient(90deg, #0EA5E9, #22D3EE);
+      box-shadow: 0 0 6px rgba(34, 211, 238, 0.55);
+      transition: width 0.25s ease-out;
+    }
+
+    @keyframes paladinHudSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes paladinRipple {
+      0% {
+        width: 114px;
+        height: 114px;
+        opacity: 0.55;
+      }
+      100% {
+        width: 186px;
+        height: 186px;
+        opacity: 0;
+      }
+    }
+
+    @keyframes paladinBreath {
+      from { transform: scale(1); }
+      to { transform: scale(1.04); }
     }
   </style>
   <script>
-    // Splash con el color del tema configurado en la Central para la App Ciudadana.
-    // Lee la última config de marca guardada por Flutter (shared_preferences -> localStorage)
-    // y respeta color_mode: 'unified' (tema para todas las apps) o 'per_app' (tema solo Ciudadana).
-    (function () {
+    window.__paladinFlutterReady = false;
+    window.__paladinApplyInitialBrand = function (cfg) {
       try {
-        var raw = localStorage.getItem('flutter.brandConfigCache');
-        if (!raw) return;
-        var cfg = JSON.parse(raw);
-        if (typeof cfg === 'string') cfg = JSON.parse(cfg);
-        if (!cfg || typeof cfg !== 'object') return;
-        if (cfg.app_name) {
-          var cleanName = String(cfg.app_name).trim();
+        if (!cfg || typeof cfg !== 'object') return false;
+        var appliedAny = false;
+
+        if (cfg.app_name || cfg.appName) {
+          var cleanName = String(cfg.app_name || cfg.appName).trim();
           if (cleanName) {
             document.title = cleanName + ' - App Ciudadana';
             var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
             if (appleTitle) appleTitle.setAttribute('content', cleanName);
+            var titleEl = document.getElementById('splash-brand-title');
+            if (titleEl) titleEl.textContent = cleanName.toUpperCase();
+            appliedAny = true;
           }
         }
-        var hex = cfg.color_mode === 'per_app'
-          ? (cfg.ciudadana_primary_color || cfg.primary_color)
-          : cfg.primary_color;
-        hex = String(hex || '').trim();
-        if (hex.charAt(0) !== '#') hex = '#' + hex;
-        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
-        document.documentElement.style.setProperty('--paladin-splash-bg', hex);
-        var metas = document.querySelectorAll('meta[name="theme-color"]');
-        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', hex);
+
+        if (cfg.logo_base64 && String(cfg.logo_base64).indexOf('data:image') === 0) {
+          var logoEl = document.getElementById('splash-logo-img');
+          if (logoEl) logoEl.setAttribute('src', String(cfg.logo_base64));
+          appliedAny = true;
+        }
+
+        var colorMode = String(cfg.color_mode || 'unified').trim().toLowerCase();
+        var rawHex = cfg.hex || (
+          colorMode === 'per_app'
+            ? (cfg.ciudadana_primary_color || cfg.primary_color)
+            : (cfg.primary_color || cfg.ciudadana_primary_color)
+        );
+        var hex = String(rawHex || '').trim();
+        if (hex) {
+          if (hex.charAt(0) !== '#') hex = '#' + hex;
+          if (/^#[0-9a-fA-F]{6}$/.test(hex)) {
+            hex = hex.toUpperCase();
+            document.documentElement.style.setProperty('--paladin-splash-bg', hex);
+            document.documentElement.style.backgroundColor = hex;
+            if (document.body) document.body.style.backgroundColor = hex;
+            var meta = document.getElementById('paladin-theme-color') || document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', hex);
+            appliedAny = true;
+          }
+        }
+        return appliedAny;
+      } catch (e) {
+        return false;
+      }
+    };
+
+    // Leer de forma síncrona la última config guardada en localStorage antes del primer render
+    (function () {
+      window.__paladinCachedBrand = null;
+      try {
+        var raw = localStorage.getItem('flutter.brandConfigCache');
+        if (raw) {
+          var cfg = JSON.parse(raw);
+          if (typeof cfg === 'string') cfg = JSON.parse(cfg);
+          if (cfg && typeof cfg === 'object') {
+            window.__paladinCachedBrand = cfg;
+            window.__paladinApplyInitialBrand(cfg);
+            return;
+          }
+        }
+      } catch (e) {}
+
+      try {
+        var rawTheme = localStorage.getItem('paladin_web_theme_v1');
+        if (rawTheme) {
+          var fallbackCfg = JSON.parse(rawTheme);
+          if (fallbackCfg && typeof fallbackCfg === 'object') {
+            window.__paladinCachedBrand = fallbackCfg;
+            window.__paladinApplyInitialBrand(fallbackCfg);
+          }
+        }
       } catch (e) {}
     })();
-
-    // Se ejecuta de inmediato antes de dibujar el body para evitar parpadeos
-    var isAlreadyCached = ('serviceWorker' in navigator) && !!navigator.serviceWorker && navigator.serviceWorker.controller !== null;
-    if (isAlreadyCached) {
-      document.documentElement.classList.add('is-cached');
-    }
   </script>
   <script id="splash-screen-script">
     document.addEventListener("DOMContentLoaded", function() {
-      var progressBar = document.getElementById("progress-bar-fill");
-      var progressPercent = document.getElementById("progress-percent");
-      var loadingText = document.getElementById("loading-text-content");
-      var progress = 0;
-      var interval;
-      
-      var isAlreadyCached = document.documentElement.classList.contains('is-cached');
-
-      if (!isAlreadyCached) {
-        // Primera vez (descarga real): Mostrar simulador
-        if (loadingText) {
-          loadingText.innerHTML = 'Descargando el sistema en memoria, espere... [<span id="progress-percent">0%</span>]';
-          progressPercent = document.getElementById("progress-percent"); // re-bind
-        }
-        
-        interval = setInterval(function() {
-          var increment = 0;
-          if (progress < 40) increment = Math.random() * 15;
-          else if (progress < 80) increment = Math.random() * 5;
-          else if (progress < 98) increment = Math.random() * 0.5;
-          
-          progress += increment;
-          if (progress > 99) progress = 99;
-          
-          var displayValue = Math.floor(progress);
-          if (progressBar) progressBar.style.width = displayValue + "%";
-          if (progressPercent) progressPercent.innerText = displayValue + "%";
-        }, 300);
+      if (window.__paladinCachedBrand) {
+        window.__paladinApplyInitialBrand(window.__paladinCachedBrand);
+      } else {
+        // Primera visita sin caché local: obtener tema institucional de forma no bloqueante
+        try {
+          fetch('/api/config', { cache: 'no-store' })
+            .then(function(res) { return res.ok ? res.json() : null; })
+            .then(function(cfg) {
+              if (cfg && !window.__paladinFlutterReady) {
+                window.__paladinApplyInitialBrand(cfg);
+              }
+            })
+            .catch(function() {});
+        } catch (e) {}
       }
 
-      // Cuando Flutter termina y renderiza el primer cuadro
+      var progressBar = document.getElementById("progress-bar-fill");
+      var progress = 8;
+      var interval = setInterval(function() {
+        var increment = progress < 45 ? (Math.random() * 12) : (progress < 80 ? (Math.random() * 4) : (Math.random() * 0.8));
+        progress = Math.min(92, progress + increment);
+        if (progressBar) progressBar.style.width = Math.floor(progress) + "%";
+      }, 220);
+
+      // Cuando Flutter termina y renderiza el primer cuadro, toma el relevo _PaladinTacticalSplash sin parpadeo
       window.addEventListener('flutter-first-frame', function() {
+        window.__paladinFlutterReady = true;
         if (interval) clearInterval(interval);
-        
         if (progressBar) progressBar.style.width = "100%";
-        if (progressPercent && !isAlreadyCached) progressPercent.innerText = "100%";
-        
-        setTimeout(function() {
-          var splash = document.getElementById('splash');
-          if (splash) splash.remove();
-          // Eliminamos el set a transparent para que conserve el #0F2B5C 
-          // y la zona de navegación inferior del navegador tenga el color táctico.
-        }, isAlreadyCached ? 0 : 400); 
-      });
+        var splash = document.getElementById('splash');
+        if (splash) splash.remove();
+      }, { once: true });
     });
   </script>
 </head>
 
 <body>
-  <div id="splash">
-    <picture id="splash-branding">
-      <source srcset="splash/img/light-1x.png 1x, splash/img/light-2x.png 2x, splash/img/light-3x.png 3x, splash/img/light-4x.png 4x" media="(prefers-color-scheme: light)">
-      <source srcset="splash/img/dark-1x.png 1x, splash/img/dark-2x.png 2x, splash/img/dark-3x.png 3x, splash/img/dark-4x.png 4x" media="(prefers-color-scheme: dark)">
-      <img aria-hidden="true" src="splash/img/light-1x.png" alt="Paladin" style="width: 90px; height: auto;">
-    </picture>
-
-    <div class="progress-container">
-      <div id="progress-bar-fill" class="progress-bar-fill"></div>
+  <div id="splash" aria-hidden="true">
+    <div class="tactical-radar-wrap">
+      <div class="radar-halo"></div>
+      <div class="radar-ripple"></div>
+      <div class="radar-inner-ring"></div>
+      <svg class="radar-hud-svg" viewBox="0 0 190 190" fill="none" aria-hidden="true">
+        <path d="M 167.2 95 A 72.2 72.2 0 0 1 117.31 163.67" stroke="#22D3EE" stroke-opacity="0.78" stroke-width="2.5" stroke-linecap="round"/>
+        <path d="M 22.8 95 A 72.2 72.2 0 0 1 72.69 26.33" stroke="#0EA5E9" stroke-opacity="0.68" stroke-width="2.5" stroke-linecap="round"/>
+      </svg>
+      <img id="splash-logo-img" src="splash/img/light-2x.png" alt="Paladín">
     </div>
-    <div class="loading-text" id="loading-text-content">
-      INICIANDO SISTEMA TÁCTICO...
+    <div id="splash-brand-title">PALADÍN</div>
+    <div class="tactical-progress-track">
+      <div id="progress-bar-fill"></div>
     </div>
   </div>
 

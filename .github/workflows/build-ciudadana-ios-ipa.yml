@@ -8,6 +8,11 @@ on:
         required: false
         default: 'https://ia.paladin.com.pe'
         type: string
+      enable_apns:
+        description: 'Activar APNs Push nativo (false = gratis Sideloadly/AltServer; true = Municipalidad con Apple Developer)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-ios-unsigned-ipa:
@@ -29,6 +34,26 @@ jobs:
         run: |
           flutter pub get
           flutter test
+
+      - name: Configurar entitlements y remote-notification (solo si enable_apns=true)
+        if: ${{ inputs.enable_apns == true }}
+        run: |
+          cp ios/Runner/Runner-APNs.entitlements ios/Runner/Runner.entitlements
+          grep -q "remote-notification" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes: string remote-notification" ios/Runner/Info.plist
+          python3 - << 'EOF'
+          import re
+          pbx_path = "ios/Runner.xcodeproj/project.pbxproj"
+          with open(pbx_path, "r", encoding="utf-8") as f:
+              text = f.read()
+          if "CODE_SIGN_ENTITLEMENTS" not in text:
+              text = re.sub(
+                  r"(PRODUCT_BUNDLE_IDENTIFIER = pe\.com\.paladin\.appCiudadana;)",
+                  r"\1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;",
+                  text
+              )
+              with open(pbx_path, "w", encoding="utf-8") as f:
+                  f.write(text)
+          EOF
 
       - name: Instalar Pods iOS (CocoaPods)
         run: cd ios && pod install --repo-update

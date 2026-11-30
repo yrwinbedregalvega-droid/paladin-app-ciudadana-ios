@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../main.dart';
 import '../providers/api_providers.dart';
 import '../services/websocket_service.dart';
 import 'main_navigation.dart';
@@ -15,10 +17,14 @@ class DisconnectedView extends ConsumerWidget {
     final primaryColor = brandConfig.effectivePrimaryColor;
     final secondaryColor = brandConfig.effectiveSecondaryColor;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: buildSystemUiOverlayStyle(primaryColor),
+      child: Scaffold(
+        backgroundColor: primaryColor,
+        body: SafeArea(
+          child: ColoredBox(
+            color: Colors.white,
+            child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -113,6 +119,8 @@ class DisconnectedView extends ConsumerWidget {
             ],
           ),
         ),
+      ),
+      ),
       ),
     );
   }

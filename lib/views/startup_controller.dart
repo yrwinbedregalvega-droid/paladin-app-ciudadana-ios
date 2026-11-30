@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../main.dart';
 import '../repositories/local_storage_repository.dart';
 import '../providers/api_providers.dart';
+import '../services/ios_push_service.dart';
 import 'main_navigation.dart';
 import 'permissions_screen.dart';
 
@@ -43,6 +44,11 @@ class _StartupControllerState extends ConsumerState<StartupController> {
           launchedFromAlertNotification = true;
         }
       } catch (_) {}
+    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+      final navTarget = await IosPushService().consumePendingNavigation();
+      if (navTarget == 'alerts') {
+        launchedFromAlertNotification = true;
+      }
     }
 
     if (launchedFromAlertNotification && mounted) {
@@ -50,11 +56,10 @@ class _StartupControllerState extends ConsumerState<StartupController> {
       ref.invalidate(officialAlertsListProvider);
     }
 
-    if (!kIsWeb) {
-      await Future.delayed(
-        Duration(milliseconds: launchedFromAlertNotification ? 350 : 1850),
-      );
-    }
+    final splashDelayMs = launchedFromAlertNotification
+        ? 350
+        : (kIsWeb ? 1150 : 1850);
+    await Future.delayed(Duration(milliseconds: splashDelayMs));
 
     if (mounted) {
       setState(() {
@@ -80,7 +85,7 @@ class _StartupControllerState extends ConsumerState<StartupController> {
           color: splashBg,
           child: Scaffold(
             backgroundColor: Colors.transparent,
-            body: kIsWeb ? const SizedBox.shrink() : _PaladinTacticalSplash(brandConfig: brandConfig),
+            body: _PaladinTacticalSplash(brandConfig: brandConfig),
           ),
         ),
       );

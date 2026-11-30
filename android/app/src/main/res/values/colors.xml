@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#020617</color>
+    <!-- Color de splash por defecto (sin config en caché). Debe coincidir con kDefaultSplashColor en Dart -->
+    <color name="paladin_splash_bg">#0F2B5C</color>
+</resources>

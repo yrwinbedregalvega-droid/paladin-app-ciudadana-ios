@@ -1,0 +1,355 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SplashTheme_Preset_Original" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0F2B5C</item>
+        <item name="android:navigationBarColor">#0F2B5C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0F2B5C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0F2B5C</item>
+    </style>
+    <style name="SplashTheme_Preset_Green" parent="LaunchTheme">
+        <item name="android:statusBarColor">#1B3B2B</item>
+        <item name="android:navigationBarColor">#1B3B2B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#1B3B2B</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#1B3B2B</item>
+    </style>
+    <style name="SplashTheme_Preset_Red" parent="LaunchTheme">
+        <item name="android:statusBarColor">#3D161C</item>
+        <item name="android:navigationBarColor">#3D161C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#3D161C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#3D161C</item>
+    </style>
+    <style name="SplashTheme_Preset_Blue" parent="LaunchTheme">
+        <item name="android:statusBarColor">#162C46</item>
+        <item name="android:navigationBarColor">#162C46</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#162C46</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#162C46</item>
+    </style>
+    <style name="SplashTheme_Preset_Turquoise" parent="LaunchTheme">
+        <item name="android:statusBarColor">#13383C</item>
+        <item name="android:navigationBarColor">#13383C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#13383C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#13383C</item>
+    </style>
+    <style name="SplashTheme_Preset_Orange" parent="LaunchTheme">
+        <item name="android:statusBarColor">#3F2012</item>
+        <item name="android:navigationBarColor">#3F2012</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#3F2012</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#3F2012</item>
+    </style>
+    <style name="SplashTheme_Preset_Yellow" parent="LaunchTheme">
+        <item name="android:statusBarColor">#3B3012</item>
+        <item name="android:navigationBarColor">#3B3012</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#3B3012</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#3B3012</item>
+    </style>
+    <style name="SplashTheme_Swatch_01" parent="LaunchTheme">
+        <item name="android:statusBarColor">#020617</item>
+        <item name="android:navigationBarColor">#020617</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#020617</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#020617</item>
+    </style>
+    <style name="SplashTheme_Swatch_02" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0F172A</item>
+        <item name="android:navigationBarColor">#0F172A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0F172A</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0F172A</item>
+    </style>
+    <style name="SplashTheme_Swatch_03" parent="LaunchTheme">
+        <item name="android:statusBarColor">#1E293B</item>
+        <item name="android:navigationBarColor">#1E293B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#1E293B</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#1E293B</item>
+    </style>
+    <style name="SplashTheme_Swatch_04" parent="LaunchTheme">
+        <item name="android:statusBarColor">#334155</item>
+        <item name="android:navigationBarColor">#334155</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#334155</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#334155</item>
+    </style>
+    <style name="SplashTheme_Swatch_05" parent="LaunchTheme">
+        <item name="android:statusBarColor">#18181B</item>
+        <item name="android:navigationBarColor">#18181B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#18181B</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#18181B</item>
+    </style>
+    <style name="SplashTheme_Swatch_06" parent="LaunchTheme">
+        <item name="android:statusBarColor">#450A0A</item>
+        <item name="android:navigationBarColor">#450A0A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#450A0A</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#450A0A</item>
+    </style>
+    <style name="SplashTheme_Swatch_07" parent="LaunchTheme">
+        <item name="android:statusBarColor">#7F1D1D</item>
+        <item name="android:navigationBarColor">#7F1D1D</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#7F1D1D</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#7F1D1D</item>
+    </style>
+    <style name="SplashTheme_Swatch_08" parent="LaunchTheme">
+        <item name="android:statusBarColor">#991B1B</item>
+        <item name="android:navigationBarColor">#991B1B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#991B1B</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#991B1B</item>
+    </style>
+    <style name="SplashTheme_Swatch_09" parent="LaunchTheme">
+        <item name="android:statusBarColor">#DC2626</item>
+        <item name="android:navigationBarColor">#DC2626</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#DC2626</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#DC2626</item>
+    </style>
+    <style name="SplashTheme_Swatch_10" parent="LaunchTheme">
+        <item name="android:statusBarColor">#7C2D12</item>
+        <item name="android:navigationBarColor">#7C2D12</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#7C2D12</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#7C2D12</item>
+    </style>
+    <style name="SplashTheme_Swatch_11" parent="LaunchTheme">
+        <item name="android:statusBarColor">#C2410C</item>
+        <item name="android:navigationBarColor">#C2410C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#C2410C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#C2410C</item>
+    </style>
+    <style name="SplashTheme_Swatch_12" parent="LaunchTheme">
+        <item name="android:statusBarColor">#EA580C</item>
+        <item name="android:navigationBarColor">#EA580C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#EA580C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#EA580C</item>
+    </style>
+    <style name="SplashTheme_Swatch_13" parent="LaunchTheme">
+        <item name="android:statusBarColor">#78350F</item>
+        <item name="android:navigationBarColor">#78350F</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#78350F</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#78350F</item>
+    </style>
+    <style name="SplashTheme_Swatch_14" parent="LaunchTheme">
+        <item name="android:statusBarColor">#B45309</item>
+        <item name="android:navigationBarColor">#B45309</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#B45309</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#B45309</item>
+    </style>
+    <style name="SplashTheme_Swatch_15" parent="LaunchTheme">
+        <item name="android:statusBarColor">#CA8A04</item>
+        <item name="android:navigationBarColor">#CA8A04</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#CA8A04</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#CA8A04</item>
+    </style>
+    <style name="SplashTheme_Swatch_16" parent="LaunchTheme">
+        <item name="android:statusBarColor">#14532D</item>
+        <item name="android:navigationBarColor">#14532D</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#14532D</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#14532D</item>
+    </style>
+    <style name="SplashTheme_Swatch_17" parent="LaunchTheme">
+        <item name="android:statusBarColor">#166534</item>
+        <item name="android:navigationBarColor">#166534</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#166534</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#166534</item>
+    </style>
+    <style name="SplashTheme_Swatch_18" parent="LaunchTheme">
+        <item name="android:statusBarColor">#15803D</item>
+        <item name="android:navigationBarColor">#15803D</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#15803D</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#15803D</item>
+    </style>
+    <style name="SplashTheme_Swatch_19" parent="LaunchTheme">
+        <item name="android:statusBarColor">#064E3B</item>
+        <item name="android:navigationBarColor">#064E3B</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#064E3B</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#064E3B</item>
+    </style>
+    <style name="SplashTheme_Swatch_20" parent="LaunchTheme">
+        <item name="android:statusBarColor">#047857</item>
+        <item name="android:navigationBarColor">#047857</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#047857</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#047857</item>
+    </style>
+    <style name="SplashTheme_Swatch_21" parent="LaunchTheme">
+        <item name="android:statusBarColor">#115E59</item>
+        <item name="android:navigationBarColor">#115E59</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#115E59</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#115E59</item>
+    </style>
+    <style name="SplashTheme_Swatch_22" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0F766E</item>
+        <item name="android:navigationBarColor">#0F766E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0F766E</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0F766E</item>
+    </style>
+    <style name="SplashTheme_Swatch_23" parent="LaunchTheme">
+        <item name="android:statusBarColor">#164E63</item>
+        <item name="android:navigationBarColor">#164E63</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#164E63</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#164E63</item>
+    </style>
+    <style name="SplashTheme_Swatch_24" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0E7490</item>
+        <item name="android:navigationBarColor">#0E7490</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0E7490</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0E7490</item>
+    </style>
+    <style name="SplashTheme_Swatch_25" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0C4A6E</item>
+        <item name="android:navigationBarColor">#0C4A6E</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0C4A6E</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0C4A6E</item>
+    </style>
+    <style name="SplashTheme_Swatch_26" parent="LaunchTheme">
+        <item name="android:statusBarColor">#0369A1</item>
+        <item name="android:navigationBarColor">#0369A1</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0369A1</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#0369A1</item>
+    </style>
+    <style name="SplashTheme_Swatch_27" parent="LaunchTheme">
+        <item name="android:statusBarColor">#1E3A8A</item>
+        <item name="android:navigationBarColor">#1E3A8A</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#1E3A8A</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#1E3A8A</item>
+    </style>
+    <style name="SplashTheme_Swatch_28" parent="LaunchTheme">
+        <item name="android:statusBarColor">#1D4ED8</item>
+        <item name="android:navigationBarColor">#1D4ED8</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#1D4ED8</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#1D4ED8</item>
+    </style>
+    <style name="SplashTheme_Swatch_29" parent="LaunchTheme">
+        <item name="android:statusBarColor">#2563EB</item>
+        <item name="android:navigationBarColor">#2563EB</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#2563EB</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#2563EB</item>
+    </style>
+    <style name="SplashTheme_Swatch_30" parent="LaunchTheme">
+        <item name="android:statusBarColor">#312E81</item>
+        <item name="android:navigationBarColor">#312E81</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#312E81</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#312E81</item>
+    </style>
+    <style name="SplashTheme_Swatch_31" parent="LaunchTheme">
+        <item name="android:statusBarColor">#4338CA</item>
+        <item name="android:navigationBarColor">#4338CA</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#4338CA</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#4338CA</item>
+    </style>
+    <style name="SplashTheme_Swatch_32" parent="LaunchTheme">
+        <item name="android:statusBarColor">#4C1D95</item>
+        <item name="android:navigationBarColor">#4C1D95</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#4C1D95</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#4C1D95</item>
+    </style>
+    <style name="SplashTheme_Swatch_33" parent="LaunchTheme">
+        <item name="android:statusBarColor">#6D28D9</item>
+        <item name="android:navigationBarColor">#6D28D9</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#6D28D9</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#6D28D9</item>
+    </style>
+    <style name="SplashTheme_Swatch_34" parent="LaunchTheme">
+        <item name="android:statusBarColor">#701A75</item>
+        <item name="android:navigationBarColor">#701A75</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#701A75</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#701A75</item>
+    </style>
+    <style name="SplashTheme_Swatch_35" parent="LaunchTheme">
+        <item name="android:statusBarColor">#831843</item>
+        <item name="android:navigationBarColor">#831843</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#831843</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#831843</item>
+    </style>
+    <style name="SplashTheme_Swatch_36" parent="LaunchTheme">
+        <item name="android:statusBarColor">#BE123C</item>
+        <item name="android:navigationBarColor">#BE123C</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#BE123C</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#BE123C</item>
+    </style>
+    <style name="SplashTheme_Swatch_37" parent="LaunchTheme">
+        <item name="android:statusBarColor">#F8FAFC</item>
+        <item name="android:navigationBarColor">#F8FAFC</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowSplashScreenBackground">#F8FAFC</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#F8FAFC</item>
+    </style>
+</resources>

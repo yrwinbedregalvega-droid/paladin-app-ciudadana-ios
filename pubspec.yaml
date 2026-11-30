@@ -1,0 +1,76 @@
+name: app_ciudadana
+description: Paladin.
+publish_to: 'none'
+
+version: 3.0.2+4
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^2.5.1
+  maplibre_gl: ^0.26.2
+  web_socket_channel: ^3.0.1
+  flutter_webrtc: ^1.6.0
+  http: ^1.6.0
+  shared_preferences: ^2.5.5
+  flutter_secure_storage: ^11.2.0
+  path: ^1.9.1
+  uuid: ^4.6.0
+  geolocator: ^14.0.3
+  wakelock_plus: ^1.7.0
+  audioplayers: ^6.7.1
+  url_launcher: ^6.3.2
+  permission_handler: 11.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
+  image: ^4.9.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/media/
+    - assets/audio/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/inter-v20-latin-400.woff2
+          weight: 400
+        - asset: assets/fonts/inter-v20-latin-500.woff2
+          weight: 500
+        - asset: assets/fonts/inter-v20-latin-600.woff2
+          weight: 600
+        - asset: assets/fonts/inter-v20-latin-700.woff2
+          weight: 700
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/NotoSans-Bold.ttf
+          weight: 700
+    - family: NotoColorEmoji
+      fonts:
+        - asset: assets/fonts/NotoColorEmoji.ttf
+
+
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: true
+  remove_alpha_ios: true
+  image_path: "assets/media/paladin_icon.png"
+  adaptive_icon_background: "#020617"
+  adaptive_icon_foreground: "assets/media/paladin_icon.png"
+
+flutter_native_splash:
+  color: "#0F2B5C"
+  android_12:
+    color: "#0F2B5C"
+    icon_background_color: "#0F2B5C"

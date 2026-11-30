@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SplashTheme_Preset_Original" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Green" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Red" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Blue" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Turquoise" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Orange" parent="LaunchTheme" />
+    <style name="SplashTheme_Preset_Yellow" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_01" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_02" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_03" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_04" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_05" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_06" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_07" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_08" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_09" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_10" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_11" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_12" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_13" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_14" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_15" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_16" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_17" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_18" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_19" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_20" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_21" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_22" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_23" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_24" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_25" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_26" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_27" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_28" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_29" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_30" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_31" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_32" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_33" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_34" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_35" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_36" parent="LaunchTheme" />
+    <style name="SplashTheme_Swatch_37" parent="LaunchTheme" />
+</resources>

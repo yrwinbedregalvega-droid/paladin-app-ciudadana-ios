@@ -1,0 +1,69 @@
+# Guía de Compilación e Instalación de App Ciudadana en iPhone (iOS / .ipa)
+
+Esta guía explica cómo obtener e instalar **App Ciudadana** en un iPhone a **costo \$0** usando tu computadora Windows (mediante GitHub Actions + Sideloadly / AltServer) y cómo prepararla para una **Mac con Xcode** o para la publicación final de una **Municipalidad en App Store**.
+
+---
+
+## Opción 1: Generar el `.ipa` GRATIS desde Windows (GitHub Actions en macOS)
+
+No necesitas tener una Mac propia para compilar el `.ipa`:
+
+1. Sube este repositorio a **GitHub** (puede ser un repositorio privado).
+2. En GitHub entra a la pestaña **Actions → Build App Ciudadana iOS (.ipa)**.
+3. Haz clic en **Run workflow**:
+   * En **`paladin_base_url`** deja `https://ia.paladin.com.pe` (o coloca el dominio HTTPS de tu servidor).
+4. Espera unos minutos a que finalice el flujo en `macos-latest`.
+5. Al terminar, entra a la ejecución y descarga el artefacto **`paladin-ciudadana-unsigned-ipa`** (contiene `paladin-ciudadana-unsigned.ipa`).
+
+---
+
+## Opción 2: Instalar `paladin-ciudadana-unsigned.ipa` en tu iPhone desde Windows (\$0)
+
+Apple permite firmar e instalar aplicaciones propias usando un **Apple ID gratuito** (sin pagar los \$99 USD anuales) para pruebas y demostraciones:
+
+### Requisitos previos en tu iPhone
+1. Conecta el iPhone por cable USB a tu PC Windows y pulsa **Confiar** si te lo pide.
+2. Activa **Ajustes → Privacidad y seguridad → Modo de desarrollador** en el iPhone (requiere reiniciar el equipo; si no aparece la opción al inicio, aparecerá tras el primer intento de instalación con Sideloadly/AltServer).
+
+### Instalación con Sideloadly (recomendado para demos rápidas)
+1. Instala **iTunes** (versión directa de Apple Web, no Microsoft Store) e **iCloud** si Sideloadly los solicita en Windows.
+2. Descarga e instala **Sideloadly** en Windows.
+3. Arrastra el archivo `paladin-ciudadana-unsigned.ipa` dentro de Sideloadly.
+4. Ingresa tu **Apple ID gratuito** y presiona **Start** (si te pide código de verificación de 2 factores, ingrésalo).
+5. En el iPhone entra a **Ajustes → General → VPN y gestión de dispositivos**, selecciona tu correo de Apple ID y pulsa **Confiar en ...**.
+6. Abre **App Ciudadana** y concede el permiso de **Ubicación** (y Cámara/Micrófono opcionales).
+
+> **Alternativa con renovación automática (AltServer / AltStore):**
+> Si quieres que el certificado de 7 días se renueve solo por Wi-Fi mientras tu PC está encendida, instala **AltServer** en Windows, instala AltStore en tu iPhone e importa el `.ipa` desde la app AltStore.
+
+### Limitaciones de Apple con cuenta gratuita (*Personal Team*)
+* **Duración de 7 días:** pasado ese plazo, iOS deja de abrir la app hasta volver a firmarla/refrescarla.
+* **Sin Push nativo (APNs):** Apple bloquea las notificaciones *Push* en segundo plano en perfiles gratuitos. El botón SOS, GPS en vivo, mapa MapLibre, transmisión WebRTC de video/audio, reportes y alertas en vivo mientras la app está abierta funcionan con normalidad.
+* **Demos sin cables:** para mostrar la app a clientes en cualquier iPhone sin caducidad ni cables, también puedes abrir `https://ia.paladin.com.pe/ciudadana/` en Safari y tocar **Compartir → Añadir a pantalla de inicio** (PWA).
+
+---
+
+## Opción 3: Compilar y firmar desde una Mac con Xcode
+
+Si dispones de una Mac física con **Xcode** y **CocoaPods**:
+
+```bash
+cd app-ciudadana
+flutter pub get
+cd ios && pod install --repo-update && cd ..
+```
+
+* **Prueba gratuita en tu iPhone por USB:**
+  1. Abre `ios/Runner.xcworkspace` en Xcode.
+  2. En *Signing & Capabilities* selecciona tu **Apple ID** (*Personal Team*) y un *Bundle Identifier* único (ej. `pe.com.paladin.appCiudadana`).
+  3. Ejecuta:
+     ```bash
+     flutter run --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe
+     ```
+* **Publicación oficial para una Municipalidad (App Store):**
+  1. La Municipalidad debe contar con cuenta **Apple Developer Program** como **Organización** (con código D-U-N-S gratuito; las entidades gubernamentales con apps gratuitas pueden solicitar la exoneración anual *Apple Developer Program Membership Fee Waiver* si Apple la habilita para su entidad).
+  2. Si se requiere recibir notificaciones Push con la app cerrada desde App Store, se debe agregar la capacidad **Push Notifications** en Xcode y configurar **APNs** en el backend de Paladín.
+  3. Genera el `.ipa` oficial firmado con:
+     ```bash
+     flutter build ipa --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe
+     ```

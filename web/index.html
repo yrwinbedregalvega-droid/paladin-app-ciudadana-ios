@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <!--
+    If you are serving your web app in a path other than the root, change the
+    href value below to reflect the base path you are serving from.
+
+    The path provided below has to start and end with a slash "/" in order for
+    it to work correctly.
+
+    For more details:
+    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
+
+    This is a placeholder for base href that will be replaced by the value of
+    the `--base-href` argument provided to `flutter build`.
+  -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="description" content="A new Flutter project.">
+
+  <!-- iOS / Android PWA meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#0F2B5C">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0F2B5C">
+  <meta name="color-scheme" content="light dark">
+  <meta name="apple-mobile-web-app-title" content="App Ciudadana">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/Icon-512.png">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>App Ciudadana</title>
+  <link rel="manifest" href="manifest.json">
+
+  <!-- MapLibre GL JS for Flutter Web -->
+  <script src="/libs/maplibre-gl.js" defer></script>
+  <link href="/libs/maplibre-gl.css" rel="stylesheet" media="print" onload="this.media='all'">
+
+
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+
+
+
+
+  <style id="splash-screen-style">
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100dvh;
+      min-height: -webkit-fill-available;
+      background-color: var(--paladin-splash-bg, #0F2B5C); /* Tema efectivo de la App Ciudadana (caché) o Paladin Blue */
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden; /* Prevents vertical scrolling/bouncing */
+      -webkit-touch-callout: none;
+      overscroll-behavior: none;
+    }
+    
+    #splash {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+    }
+
+    /* Si está en caché, ocultamos el splash por completo */
+    .is-cached #splash {
+      display: none !important;
+    }
+
+    .progress-container {
+      width: 60%;
+      max-width: 300px;
+      height: 6px;
+      background-color: rgba(255, 255, 255, 0.1);
+      border-radius: 3px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
+      margin-top: 40px;
+    }
+
+    .progress-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #38bdf8;
+      box-shadow: 0 0 10px #38bdf8;
+      transition: width 0.3s ease-out;
+    }
+
+    .loading-text {
+      margin-top: 15px;
+      color: #94a3b8;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      text-align: center;
+    }
+
+    #progress-percent {
+      color: #38bdf8;
+      font-weight: bold;
+    }
+  </style>
+  <script>
+    // Splash con el color del tema configurado en la Central para la App Ciudadana.
+    // Lee la última config de marca guardada por Flutter (shared_preferences -> localStorage)
+    // y respeta color_mode: 'unified' (tema para todas las apps) o 'per_app' (tema solo Ciudadana).
+    (function () {
+      try {
+        var raw = localStorage.getItem('flutter.brandConfigCache');
+        if (!raw) return;
+        var cfg = JSON.parse(raw);
+        if (typeof cfg === 'string') cfg = JSON.parse(cfg);
+        if (!cfg || typeof cfg !== 'object') return;
+        if (cfg.app_name) {
+          var cleanName = String(cfg.app_name).trim();
+          if (cleanName) {
+            document.title = cleanName + ' - App Ciudadana';
+            var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+            if (appleTitle) appleTitle.setAttribute('content', cleanName);
+          }
+        }
+        var hex = cfg.color_mode === 'per_app'
+          ? (cfg.ciudadana_primary_color || cfg.primary_color)
+          : cfg.primary_color;
+        hex = String(hex || '').trim();
+        if (hex.charAt(0) !== '#') hex = '#' + hex;
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return;
+        document.documentElement.style.setProperty('--paladin-splash-bg', hex);
+        var metas = document.querySelectorAll('meta[name="theme-color"]');
+        for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', hex);
+      } catch (e) {}
+    })();
+
+    // Se ejecuta de inmediato antes de dibujar el body para evitar parpadeos
+    var isAlreadyCached = ('serviceWorker' in navigator) && !!navigator.serviceWorker && navigator.serviceWorker.controller !== null;
+    if (isAlreadyCached) {
+      document.documentElement.classList.add('is-cached');
+    }
+  </script>
+  <script id="splash-screen-script">
+    document.addEventListener("DOMContentLoaded", function() {
+      var progressBar = document.getElementById("progress-bar-fill");
+      var progressPercent = document.getElementById("progress-percent");
+      var loadingText = document.getElementById("loading-text-content");
+      var progress = 0;
+      var interval;
+      
+      var isAlreadyCached = document.documentElement.classList.contains('is-cached');
+
+      if (!isAlreadyCached) {
+        // Primera vez (descarga real): Mostrar simulador
+        if (loadingText) {
+          loadingText.innerHTML = 'Descargando el sistema en memoria, espere... [<span id="progress-percent">0%</span>]';
+          progressPercent = document.getElementById("progress-percent"); // re-bind
+        }
+        
+        interval = setInterval(function() {
+          var increment = 0;
+          if (progress < 40) increment = Math.random() * 15;
+          else if (progress < 80) increment = Math.random() * 5;
+          else if (progress < 98) increment = Math.random() * 0.5;
+          
+          progress += increment;
+          if (progress > 99) progress = 99;
+          
+          var displayValue = Math.floor(progress);
+          if (progressBar) progressBar.style.width = displayValue + "%";
+          if (progressPercent) progressPercent.innerText = displayValue + "%";
+        }, 300);
+      }
+
+      // Cuando Flutter termina y renderiza el primer cuadro
+      window.addEventListener('flutter-first-frame', function() {
+        if (interval) clearInterval(interval);
+        
+        if (progressBar) progressBar.style.width = "100%";
+        if (progressPercent && !isAlreadyCached) progressPercent.innerText = "100%";
+        
+        setTimeout(function() {
+          var splash = document.getElementById('splash');
+          if (splash) splash.remove();
+          // Eliminamos el set a transparent para que conserve el #0F2B5C 
+          // y la zona de navegación inferior del navegador tenga el color táctico.
+        }, isAlreadyCached ? 0 : 400); 
+      });
+    });
+  </script>
+</head>
+
+<body>
+  <div id="splash">
+    <picture id="splash-branding">
+      <source srcset="splash/img/light-1x.png 1x, splash/img/light-2x.png 2x, splash/img/light-3x.png 3x, splash/img/light-4x.png 4x" media="(prefers-color-scheme: light)">
+      <source srcset="splash/img/dark-1x.png 1x, splash/img/dark-2x.png 2x, splash/img/dark-3x.png 3x, splash/img/dark-4x.png 4x" media="(prefers-color-scheme: dark)">
+      <img aria-hidden="true" src="splash/img/light-1x.png" alt="Paladin" style="width: 90px; height: auto;">
+    </picture>
+
+    <div class="progress-container">
+      <div id="progress-bar-fill" class="progress-bar-fill"></div>
+    </div>
+    <div class="loading-text" id="loading-text-content">
+      INICIANDO SISTEMA TÁCTICO...
+    </div>
+  </div>
+
+  <!--
+    You can customize the "flutter_bootstrap.js" script.
+    This is useful to provide a custom configuration to the Flutter loader
+    or to give the user feedback during the initialization process.
+
+    For more details:
+    * https://docs.flutter.dev/platform-integration/web/initialization
+  -->
+  <script src="push_interop.js"></script>
+  <script src="flutter_bootstrap.js" async=""></script>
+
+
+</body>
+
+</html>

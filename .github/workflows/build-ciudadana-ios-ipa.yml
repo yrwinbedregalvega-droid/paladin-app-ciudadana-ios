@@ -1,0 +1,54 @@
+name: Build App Ciudadana iOS (.ipa)
+
+on:
+  workflow_dispatch:
+    inputs:
+      paladin_base_url:
+        description: 'URL HTTPS del servidor PALADÍN (ej. https://ia.paladin.com.pe)'
+        required: false
+        default: 'https://ia.paladin.com.pe'
+        type: string
+
+jobs:
+  build-ios-unsigned-ipa:
+    name: Compilar App Ciudadana iOS (.ipa sin firma)
+    runs-on: macos-latest
+
+    steps:
+      - name: Descargar código fuente
+        uses: actions/checkout@v4
+
+      - name: Configurar Flutter (3.47.0 stable)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.0'
+          channel: 'stable'
+          cache: true
+
+      - name: Instalar dependencias y ejecutar pruebas
+        run: |
+          flutter pub get
+          flutter test
+
+      - name: Instalar Pods iOS (CocoaPods)
+        run: cd ios && pod install --repo-update
+
+      - name: Compilar Runner.app iOS Release (--no-codesign)
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=PALADIN_BASE_URL=${{ inputs.paladin_base_url || 'https://ia.paladin.com.pe' }}
+
+      - name: Empaquetar paladin-ciudadana-unsigned.ipa
+        run: |
+          rm -rf build/ipa_stage
+          mkdir -p build/ipa_stage/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa_stage/Payload/
+          cd build/ipa_stage
+          zip -r -y ../paladin-ciudadana-unsigned.ipa Payload
+
+      - name: Publicar artefacto .ipa descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: paladin-ciudadana-unsigned-ipa
+          path: build/paladin-ciudadana-unsigned.ipa
+          retention-days: 30

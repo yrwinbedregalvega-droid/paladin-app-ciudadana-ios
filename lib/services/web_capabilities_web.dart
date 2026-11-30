@@ -20,6 +20,9 @@ external void _paladinSyncWebTheme(JSString primaryHex, JSString appName, JSBool
 @JS('paladinSetPlatformViewsInteractive')
 external void _paladinSetPlatformViewsInteractive(JSBoolean interactive);
 
+@JS('paladinTryCloseWindow')
+external JSBoolean _paladinTryCloseWindow();
+
 class WebCapabilities {
   static Future<WebBrowserCapabilities> getCapabilities() async {
     try {
@@ -106,5 +109,13 @@ class WebCapabilities {
     try {
       _paladinSetPlatformViewsInteractive(interactive.toJS);
     } catch (_) {}
+  }
+
+  static bool tryCloseWindow() {
+    try {
+      return _paladinTryCloseWindow().toDart;
+    } catch (_) {
+      return false;
+    }
   }
 }

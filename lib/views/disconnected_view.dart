@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../main.dart';
 import '../providers/api_providers.dart';
+import '../services/ios_push_service.dart';
+import '../services/web_capabilities.dart';
 import '../services/websocket_service.dart';
 import 'main_navigation.dart';
 import 'stub_reload.dart' if (dart.library.html) 'web_reload.dart';
@@ -70,7 +72,7 @@ class DisconnectedView extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               const Text(
-                'Tu conexión con la central de seguridad ha sido cerrada. Ya no estás compartiendo tu ubicación y no recibirás alertas en tiempo real.',
+                'Tu conexión activa con la central de seguridad ha sido cerrada. El rastreo GPS se detuvo, pero el sistema de notificaciones permanecerá en escucha si otorgaste el permiso.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
@@ -80,7 +82,7 @@ class DisconnectedView extends ConsumerWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                'Puedes cerrar esta pestaña o ventana del navegador de forma segura.',
+                'Puedes cerrar esta pestaña manualmente o presionar Salir.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 16,
@@ -107,6 +109,41 @@ class DisconnectedView extends ConsumerWidget {
                 ),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: brandConfig.buttonColor,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  elevation: 0,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ElevatedButton.icon(
+                onPressed: () async {
+                  if (kIsWeb) {
+                    final closed = WebCapabilities.tryCloseWindow();
+                    if (!closed && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'El navegador bloqueó el cierre automático. Puedes cerrar esta pestaña manualmente; las notificaciones seguirán en escucha.',
+                          ),
+                        ),
+                      );
+                    }
+                  } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+                    await IosPushService().closeApp();
+                  } else {
+                    const MethodChannel('com.paladin/app').invokeMethod('closeApp');
+                  }
+                },
+                icon: const Icon(Icons.exit_to_app),
+                label: const Text(
+                  'Salir',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFDC2626),
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 18),
                   shape: RoundedRectangleBorder(

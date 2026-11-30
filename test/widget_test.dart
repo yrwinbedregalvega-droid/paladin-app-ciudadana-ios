@@ -303,6 +303,14 @@ void main() {
 
       SharedPreferences.setMockInitialValues({'hasCompletedOnboarding': true});
       await LocalStorageRepository().init();
+      const iosPushChannel = MethodChannel('com.paladin/ios_push');
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(iosPushChannel, (call) async {
+        if (call.method == 'closeApp') return false;
+        return null;
+      });
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(iosPushChannel, null);
+      });
 
       await tester.pumpWidget(
         ProviderScope(
@@ -326,10 +334,13 @@ void main() {
 
       await tester.tap(find.text('Sí, Salir'));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 450));
 
       expect(find.byType(DisconnectedView), findsOneWidget);
       expect(find.text('Te has desconectado'), findsOneWidget);
+      expect(find.text('Volver a conectar'), findsOneWidget);
+      expect(find.text('Salir'), findsOneWidget);
     },
   );
 

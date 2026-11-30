@@ -19,7 +19,7 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Paladín - App Ciudadana de Seguridad Ciudadana.">
 
   <!-- iOS / Android PWA meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -30,7 +30,6 @@
   <meta name="apple-mobile-web-app-title" content="App Ciudadana">
   <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
   <link rel="apple-touch-icon" sizes="512x512" href="icons/Icon-512.png">
-  <link rel="apple-touch-startup-image" href="splash-ios.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png">
@@ -42,11 +41,7 @@
   <script src="/libs/maplibre-gl.js" defer></script>
   <link href="/libs/maplibre-gl.css" rel="stylesheet" media="print" onload="this.media='all'">
 
-
   <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
-
-
-
 
   <style id="splash-screen-style">
     html {
@@ -81,130 +76,8 @@
     body.paladin-modal-open .maplibregl-canvas-container {
       pointer-events: none !important;
     }
-
-    #splash {
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      background-color: var(--paladin-splash-bg, #0F2B5C);
-      pointer-events: none;
-    }
-
-    .tactical-radar-wrap {
-      position: relative;
-      width: 190px;
-      height: 190px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .radar-halo {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
-      background: radial-gradient(
-        circle,
-        rgba(6, 182, 212, 0.24) 0%,
-        rgba(14, 165, 233, 0.07) 65%,
-        transparent 100%
-      );
-    }
-
-    .radar-ripple {
-      position: absolute;
-      width: 114px;
-      height: 114px;
-      border-radius: 50%;
-      border: 2px solid #22D3EE;
-      box-sizing: border-box;
-      animation: paladinRipple 1.6s ease-out infinite;
-    }
-
-    .radar-inner-ring {
-      position: absolute;
-      width: 137px;
-      height: 137px;
-      border-radius: 50%;
-      border: 1px solid rgba(14, 165, 233, 0.28);
-      box-sizing: border-box;
-    }
-
-    .radar-hud-svg {
-      position: absolute;
-      width: 190px;
-      height: 190px;
-      animation: paladinHudSpin 4.5s linear infinite;
-    }
-
-    #splash-logo-img {
-      width: 108px;
-      height: 108px;
-      object-fit: contain;
-      position: relative;
-      z-index: 2;
-      animation: paladinBreath 1.2s ease-in-out infinite alternate;
-    }
-
-    #splash-brand-title {
-      margin-top: 14px;
-      color: #FFFFFF;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      font-weight: 900;
-      font-size: 24px;
-      letter-spacing: 6px;
-      text-transform: uppercase;
-      text-align: center;
-      padding-left: 6px;
-    }
-
-    .tactical-progress-track {
-      margin-top: 22px;
-      width: 150px;
-      height: 3.5px;
-      border-radius: 50px;
-      background-color: rgba(0, 0, 0, 0.28);
-      overflow: hidden;
-    }
-
-    #progress-bar-fill {
-      width: 8%;
-      height: 100%;
-      border-radius: 50px;
-      background: linear-gradient(90deg, #0EA5E9, #22D3EE);
-      box-shadow: 0 0 6px rgba(34, 211, 238, 0.55);
-      transition: width 0.25s ease-out;
-    }
-
-    @keyframes paladinHudSpin {
-      from { transform: rotate(0deg); }
-      to { transform: rotate(360deg); }
-    }
-
-    @keyframes paladinRipple {
-      0% {
-        width: 114px;
-        height: 114px;
-        opacity: 0.55;
-      }
-      100% {
-        width: 186px;
-        height: 186px;
-        opacity: 0;
-      }
-    }
-
-    @keyframes paladinBreath {
-      from { transform: scale(1); }
-      to { transform: scale(1.04); }
-    }
   </style>
   <script>
-    window.__paladinFlutterReady = false;
     window.__paladinApplyInitialBrand = function (cfg) {
       try {
         if (!cfg || typeof cfg !== 'object') return false;
@@ -216,16 +89,8 @@
             document.title = cleanName + ' - App Ciudadana';
             var appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
             if (appleTitle) appleTitle.setAttribute('content', cleanName);
-            var titleEl = document.getElementById('splash-brand-title');
-            if (titleEl) titleEl.textContent = cleanName.toUpperCase();
             appliedAny = true;
           }
-        }
-
-        if (cfg.logo_base64 && String(cfg.logo_base64).indexOf('data:image') === 0) {
-          var logoEl = document.getElementById('splash-logo-img');
-          if (logoEl) logoEl.setAttribute('src', String(cfg.logo_base64));
-          appliedAny = true;
         }
 
         var colorMode = String(cfg.color_mode || 'unified').trim().toLowerCase();
@@ -253,16 +118,14 @@
       }
     };
 
-    // Leer de forma síncrona la última config guardada en localStorage antes del primer render
+    // Leer de forma síncrona el último color y título institucional antes del primer render de Flutter
     (function () {
-      window.__paladinCachedBrand = null;
       try {
         var raw = localStorage.getItem('flutter.brandConfigCache');
         if (raw) {
           var cfg = JSON.parse(raw);
           if (typeof cfg === 'string') cfg = JSON.parse(cfg);
           if (cfg && typeof cfg === 'object') {
-            window.__paladinCachedBrand = cfg;
             window.__paladinApplyInitialBrand(cfg);
             return;
           }
@@ -274,81 +137,17 @@
         if (rawTheme) {
           var fallbackCfg = JSON.parse(rawTheme);
           if (fallbackCfg && typeof fallbackCfg === 'object') {
-            window.__paladinCachedBrand = fallbackCfg;
             window.__paladinApplyInitialBrand(fallbackCfg);
           }
         }
       } catch (e) {}
     })();
   </script>
-  <script id="splash-screen-script">
-    document.addEventListener("DOMContentLoaded", function() {
-      if (window.__paladinCachedBrand) {
-        window.__paladinApplyInitialBrand(window.__paladinCachedBrand);
-      } else {
-        // Primera visita sin caché local: obtener tema institucional de forma no bloqueante
-        try {
-          fetch('/api/config', { cache: 'no-store' })
-            .then(function(res) { return res.ok ? res.json() : null; })
-            .then(function(cfg) {
-              if (cfg && !window.__paladinFlutterReady) {
-                window.__paladinApplyInitialBrand(cfg);
-              }
-            })
-            .catch(function() {});
-        } catch (e) {}
-      }
-
-      var progressBar = document.getElementById("progress-bar-fill");
-      var progress = 8;
-      var interval = setInterval(function() {
-        var increment = progress < 45 ? (Math.random() * 12) : (progress < 80 ? (Math.random() * 4) : (Math.random() * 0.8));
-        progress = Math.min(92, progress + increment);
-        if (progressBar) progressBar.style.width = Math.floor(progress) + "%";
-      }, 220);
-
-      // Cuando Flutter termina y renderiza el primer cuadro, toma el relevo _PaladinTacticalSplash sin parpadeo
-      window.addEventListener('flutter-first-frame', function() {
-        window.__paladinFlutterReady = true;
-        if (interval) clearInterval(interval);
-        if (progressBar) progressBar.style.width = "100%";
-        var splash = document.getElementById('splash');
-        if (splash) splash.remove();
-      }, { once: true });
-    });
-  </script>
 </head>
 
 <body>
-  <div id="splash" aria-hidden="true">
-    <div class="tactical-radar-wrap">
-      <div class="radar-halo"></div>
-      <div class="radar-ripple"></div>
-      <div class="radar-inner-ring"></div>
-      <svg class="radar-hud-svg" viewBox="0 0 190 190" fill="none" aria-hidden="true">
-        <path d="M 167.2 95 A 72.2 72.2 0 0 1 117.31 163.67" stroke="#22D3EE" stroke-opacity="0.78" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M 22.8 95 A 72.2 72.2 0 0 1 72.69 26.33" stroke="#0EA5E9" stroke-opacity="0.68" stroke-width="2.5" stroke-linecap="round"/>
-      </svg>
-      <img id="splash-logo-img" src="splash/img/light-2x.png" alt="Paladín">
-    </div>
-    <div id="splash-brand-title">PALADÍN</div>
-    <div class="tactical-progress-track">
-      <div id="progress-bar-fill"></div>
-    </div>
-  </div>
-
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
   <script src="push_interop.js"></script>
   <script src="flutter_bootstrap.js" async=""></script>
-
-
 </body>
 
 </html>

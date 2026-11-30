@@ -407,3 +407,15 @@ if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigato
     }
   });
 }
+
+window.paladinTryCloseWindow = function () {
+  try {
+    window.close();
+  } catch (_) {}
+  if (window.closed) return true;
+  try {
+    window.open('', '_self');
+    window.close();
+  } catch (_) {}
+  return Boolean(window.closed);
+};

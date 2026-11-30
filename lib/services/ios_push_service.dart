@@ -115,4 +115,13 @@ class IosPushService {
       await _channel.invokeMethod('clearPendingNavigation');
     } catch (_) {}
   }
+
+  Future<bool> closeApp() async {
+    if (!isIosNative) return false;
+    try {
+      return await _channel.invokeMethod<bool>('closeApp') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

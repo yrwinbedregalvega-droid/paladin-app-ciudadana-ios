@@ -22,4 +22,6 @@ class WebCapabilities {
   }) {}
 
   static void setPlatformViewsInteractive(bool interactive) {}
+
+  static bool tryCloseWindow() => false;
 }

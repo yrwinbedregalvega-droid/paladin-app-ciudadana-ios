@@ -57,6 +57,14 @@ import UserNotifications
       case "clearPendingNavigation":
         self.pendingNavigationTarget = nil
         result(nil)
+      case "closeApp":
+        result(true)
+        DispatchQueue.main.async {
+          UIControl().sendAction(#selector(URLSessionTask.suspend), to: UIApplication.shared, for: nil)
+          DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            exit(0)
+          }
+        }
       default:
         result(FlutterMethodNotImplemented)
       }

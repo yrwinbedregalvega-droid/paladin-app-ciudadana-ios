@@ -7,6 +7,7 @@ import '../services/websocket_service.dart';
 import '../services/inactivity_timer_service.dart';
 import '../services/ios_push_service.dart';
 import '../services/push_service.dart';
+import '../services/web_capabilities.dart';
 import '../providers/api_providers.dart';
 import '../providers/providers.dart';
 import 'home_view.dart';
@@ -324,7 +325,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     super.dispose();
   }
 
-  void _exitToDisconnectedView({bool showRestSnackBar = true}) {
+  Future<void> _exitToDisconnectedView({bool showRestSnackBar = true}) async {
     if (!mounted) return;
     InactivityTimerService().dispose();
     WebsocketService().closeVoluntarily();
@@ -334,14 +335,22 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
       );
     }
     if (_isAndroidNative) {
-      // Cierra la interfaz gráfica por completo usando código nativo Android
-      _platformChannel.invokeMethod('closeApp');
-    } else {
-      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (_) => const DisconnectedView()),
-        (route) => false,
-      );
+      // Cierra la interfaz gráfica por completo usando código nativo Android (ntfy sigue activo)
+      await _platformChannel.invokeMethod('closeApp');
+      return;
     }
+    if (_isIosNative) {
+      final closed = await IosPushService().closeApp();
+      if (closed || !mounted) return;
+    } else if (kIsWeb) {
+      final closed = WebCapabilities.tryCloseWindow();
+      if (closed || !mounted) return;
+    }
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const DisconnectedView()),
+      (route) => false,
+    );
   }
 
   void _showExitConfirmation(BuildContext context, Color primaryColor) {
@@ -351,7 +360,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('¿Cerrar Aplicación?', style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor)),
         content: const Text(
-          'Al salir, se detendrá el rastreo GPS de fondo y no recibirás alertas de seguridad en tiempo real.',
+          'Al salir, se detendrá el rastreo GPS activo. El sistema de notificaciones permanecerá en escucha si otorgaste el permiso.',
           style: TextStyle(color: Colors.blueGrey),
         ),
         actions: [

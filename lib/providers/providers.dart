@@ -132,6 +132,9 @@ class SosNotifier extends StateNotifier<SosState> {
   RTCPeerConnection? _peerConnection;
   MediaStream? _remoteStream;
   MediaStream? get remoteStream => _remoteStream;
+  final List<RTCIceCandidate> _pendingRemoteCandidates = [];
+  bool _hasRemoteDescription = false;
+  bool _isNegotiatingOffer = false;
 
   Future<Map<String, double>> _getInstantCoordinates() => _resolveInstantCoordinates();
 
@@ -284,6 +287,10 @@ class SosNotifier extends StateNotifier<SosState> {
   }
 
   void _connectWebRtc(String alertId, MediaStream? localStream) async {
+    _hasRemoteDescription = false;
+    _isNegotiatingOffer = false;
+    _pendingRemoteCandidates.clear();
+
     try {
       final token = await CitizenAuthService().ensureSessionToken(baseUrl);
       final host = baseUrl.replaceFirst(RegExp(r'http(s)?://'), '');
@@ -296,35 +303,36 @@ class SosNotifier extends StateNotifier<SosState> {
         },
       );
 
-      _signalingChannel = WebSocketChannel.connect(wsUrl);
-
-      // Obtener credenciales TURN locales soberanas (Coturn)
+      // Obtener credenciales TURN locales soberanas (Coturn) y armar PeerConnection ANTES de anunciar señal WS
       Map<String, dynamic> iceConfig = {
         'iceServers': []
       };
 
       try {
-        final turnRes = await CitizenAuthService().authorizedGet(baseUrl, '/api/turn_credentials');
+        final turnRes = await CitizenAuthService()
+            .authorizedGet(baseUrl, '/api/turn_credentials')
+            .timeout(const Duration(seconds: 4));
         if (turnRes.statusCode == 200) {
           iceConfig = json.decode(turnRes.body);
         }
       } catch (_) {}
 
-      _peerConnection = await createPeerConnection(iceConfig, {
+      final pc = await createPeerConnection(iceConfig, {
         'mandatory': {
           'OfferToReceiveAudio': true,
           'OfferToReceiveVideo': true,
         },
         'optional': [],
       });
+      _peerConnection = pc;
 
       if (localStream != null) {
         for (var track in localStream.getTracks()) {
-          await _peerConnection?.addTrack(track, localStream);
+          await pc.addTrack(track, localStream);
         }
       }
 
-      _peerConnection?.onTrack = (RTCTrackEvent event) async {
+      pc.onTrack = (RTCTrackEvent event) async {
         debugPrint("[WebRTC Citizen] Track recibido desde Central: ${event.track.kind}");
         if (event.streams.isNotEmpty) {
           _remoteStream = event.streams[0];
@@ -340,13 +348,15 @@ class SosNotifier extends StateNotifier<SosState> {
         }
       };
 
-      _peerConnection?.onIceCandidate = (candidate) {
+      pc.onIceCandidate = (candidate) {
         _sendSignal('central', alertId, {
           'type': 'candidate',
           'candidate': candidate.toMap(),
         });
       };
 
+      // Conectar señalización WS recién cuando PeerConnection y tracks ya están listos para responder request_offer
+      _signalingChannel = WebSocketChannel.connect(wsUrl);
       _signalingChannel?.stream.listen((message) async {
         try {
           final data = json.decode(message);
@@ -368,22 +378,40 @@ class SosNotifier extends StateNotifier<SosState> {
           } else if (data['type'] == 'signal' && data['source'] == 'central') {
             final payload = data['payload'];
             if (payload['type'] == 'request_offer') {
-              final offer = await _peerConnection?.createOffer();
-              await _peerConnection?.setLocalDescription(offer!);
-              _sendSignal('central', alertId, {
-                'type': 'offer',
-                'sdp': offer?.toMap(),
-              });
+              if (_isNegotiatingOffer || _peerConnection == null) return;
+              _isNegotiatingOffer = true;
+              try {
+                _hasRemoteDescription = false;
+                _pendingRemoteCandidates.clear();
+                final offer = await _peerConnection!.createOffer();
+                await _peerConnection!.setLocalDescription(offer);
+                _sendSignal('central', alertId, {
+                  'type': 'offer',
+                  'sdp': offer.toMap(),
+                });
+              } finally {
+                _isNegotiatingOffer = false;
+              }
             } else if (payload['type'] == 'answer') {
               final sdp = payload['sdp'];
               await _peerConnection?.setRemoteDescription(
                 RTCSessionDescription(sdp['sdp'], sdp['type']),
               );
-            } else if (payload['type'] == 'candidate') {
+              _hasRemoteDescription = true;
+              for (final pending in List<RTCIceCandidate>.from(_pendingRemoteCandidates)) {
+                try {
+                  await _peerConnection?.addCandidate(pending);
+                } catch (_) {}
+              }
+              _pendingRemoteCandidates.clear();
+            } else if (payload['type'] == 'candidate' && payload['candidate'] != null) {
               final c = payload['candidate'];
-              await _peerConnection?.addCandidate(
-                RTCIceCandidate(c['candidate'], c['sdpMid'], c['sdpMLineIndex']),
-              );
+              final candidate = RTCIceCandidate(c['candidate'], c['sdpMid'], c['sdpMLineIndex']);
+              if (_hasRemoteDescription) {
+                await _peerConnection?.addCandidate(candidate);
+              } else {
+                _pendingRemoteCandidates.add(candidate);
+              }
             }
           }
         } catch (err) {
@@ -423,6 +451,9 @@ class SosNotifier extends StateNotifier<SosState> {
   }
 
   void endSos() {
+    _hasRemoteDescription = false;
+    _isNegotiatingOffer = false;
+    _pendingRemoteCandidates.clear();
     _signalingChannel?.sink.close();
     _signalingChannel = null;
     _peerConnection?.close();

@@ -13,11 +13,20 @@ on:
         required: false
         default: false
         type: boolean
+      runner_label:
+        description: 'Runner macOS (usa macos-15-intel si macOS arm64 está saturado)'
+        required: false
+        default: 'macos-15-intel'
+        type: choice
+        options:
+          - macos-15-intel
+          - macos-15
+          - macos-latest
 
 jobs:
   build-ios-unsigned-ipa:
     name: Compilar App Ciudadana iOS (.ipa sin firma)
-    runs-on: macos-latest
+    runs-on: "${{ inputs.runner_label || 'macos-15-intel' }}"
 
     steps:
       - name: Descargar código fuente

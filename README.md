@@ -35,7 +35,7 @@ flutter build web --release --base-href /ciudadana/
 Copia todo el contenido de `E:\paladin\app-ciudadana\build\web\*` hacia `E:\paladin\public\ciudadana\` (incluido `version.json`, leído por `GET /api/ciudadana/version` para notificar nuevas versiones a las apps instaladas).
 
 ### 3. iOS (`.ipa`) y APNs nativo
-Consulta [GUIA-COMPILAR-INSTALAR-IOS.md](GUIA-COMPILAR-INSTALAR-IOS.md) para generar el `.ipa` gratis desde Windows con GitHub Actions ([../.github/workflows/build-ciudadana-ios-ipa.yml](../.github/workflows/build-ciudadana-ios-ipa.yml)) o compilar/firmar en Mac con Xcode.
+Consulta [GUIA-COMPILAR-INSTALAR-IOS.md](GUIA-COMPILAR-INSTALAR-IOS.md) para subir los últimos cambios con `E:\paladin\subir-ciudadana-github.ps1` (valida versión, ejecuta `flutter test`, hace `commit`/`push` y consulta el estado en Actions con `-StatusOnly`) y generar el `.ipa` gratis desde Windows con GitHub Actions ([.github/workflows/build-ciudadana-ios-ipa.yml](.github/workflows/build-ciudadana-ios-ipa.yml), con `runner_label` seleccionable: `macos-15-intel` por defecto para evitar saturación en `macOS arm64`, `macos-15` o `macos-latest`), o bien compilar y firmar en Mac con Xcode.
 
 ### 4. Regenerar íconos nativos/PWA (si cambia el arte base)
 Los íconos maestros generados para igualar el escudo de App Serenazgo están en `tool/` y configurados en `pubspec.yaml` (`flutter_launcher_icons`, `adaptive_icon_foreground_inset: 0`, `background_color_ios: "#020617"`). Si modificas el arte base, vuelve a ejecutar:

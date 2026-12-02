@@ -8,13 +8,20 @@ Esta guía explica cómo obtener e instalar **App Ciudadana** en un iPhone a **c
 
 No necesitas tener una Mac propia para compilar el `.ipa`:
 
-1. Sube este repositorio a **GitHub** (puede ser un repositorio privado).
+1. Sube los últimos cambios de `app-ciudadana` a **GitHub** (el workflow compila desde el código en el repositorio, no recibe un `.ipa` desde tu PC):
+   * Desde Windows puedes automatizar verificación de versión, `flutter test`, `commit`, `push` y consulta de estado en Actions ejecutando:
+     ```powershell
+     cd E:\paladin
+     .\subir-ciudadana-github.ps1 -OpenActions -Watch
+     ```
+     *(Usa `.\subir-ciudadana-github.ps1 -StatusOnly` en cualquier momento para verificar si hay cambios locales sin subir o revisar las últimas ejecuciones en GitHub Actions; con `gh` autenticado o `$env:GITHUB_TOKEN` también acepta `-TriggerWorkflow` para lanzar el workflow sin abrir el navegador).*
 2. En GitHub entra a la pestaña **Actions → Build App Ciudadana iOS (.ipa)**.
 3. Haz clic en **Run workflow**:
    * En **`paladin_base_url`** deja `https://ia.paladin.com.pe` (o coloca el dominio HTTPS de tu servidor).
    * En **`enable_apns`** déjalo **desmarcado (`false`)** si vas a instalar gratis con **Sideloadly / AltServer** (Apple ID gratuito). Solo márcalo en **`true`** al generar la versión oficial firmada con **Apple Developer de una Municipalidad** para habilitar notificaciones *Push* en segundo plano y con la app cerrada.
-4. Espera unos minutos a que finalice el flujo en `macos-latest`.
-5. Al terminar, entra a la ejecución y descarga el artefacto **`paladin-ciudadana-unsigned-ipa`** (contiene `paladin-ciudadana-unsigned.ipa`).
+   * En **`runner_label`** deja **`macos-15-intel`** (predeterminado) para evitar colas o cancelaciones por saturación en los runners `macOS arm64` (`macos-latest` / `macos-15` siguen disponibles en la lista si prefieres compilar en Apple Silicon).
+4. Espera unos minutos a que finalice el flujo en el runner macOS elegido.
+5. Al terminar, entra a la ejecución, descarga el artefacto **`paladin-ciudadana-unsigned-ipa`** (contiene `paladin-ciudadana-unsigned.ipa`) y colócalo en `E:\paladin\public\ios\` si deseas exportarlo junto con `E:\paladin\compilar-produccion.ps1`.
 
 ---
 

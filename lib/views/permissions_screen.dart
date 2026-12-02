@@ -175,16 +175,42 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
     await _completeOnboarding();
   }
 
+  String _resolveOfficialTitle(BrandConfig brand) {
+    final official = brand.institutionName.trim();
+    return official.isNotEmpty ? official : brand.appName;
+  }
+
+  Widget _buildBrandLogo(BrandConfig brand, double height) {
+    Widget fallbackLogo() => Image.asset(
+          'assets/media/paladin.png',
+          height: height,
+          fit: BoxFit.contain,
+        );
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: height, maxWidth: 260),
+      child: brand.logoBytes != null
+          ? Image.memory(
+              brand.logoBytes!,
+              height: height,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => fallbackLogo(),
+            )
+          : fallbackLogo(),
+    );
+  }
+
   Future<void> _requestIosNativePermissions() async {
     final locationStatus = await Permission.locationWhenInUse.request();
     if (!locationStatus.isGranted) {
       if (!mounted) return;
+      final brandLabel = _resolveOfficialTitle(ref.read(brandConfigProvider));
       showDialog(
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('Ubicación Requerida'),
-          content: const Text(
-            'Paladín necesita permiso de Ubicación para enviar tus coordenadas en una emergencia.\n\n'
+          content: Text(
+            '$brandLabel necesita permiso de Ubicación para enviar tus coordenadas en una emergencia.\n\n'
             'En tu iPhone ve a Ajustes → App Ciudadana → Ubicación y selecciona "Cuando se use la app".',
           ),
           actions: [
@@ -297,7 +323,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isWide = screenWidth > 600;
-    final primaryColor = ref.watch(brandConfigProvider).effectivePrimaryColor;
+    final brandConfig = ref.watch(brandConfigProvider);
+    final primaryColor = brandConfig.effectivePrimaryColor;
+    final logoHeight = isWide ? 60.0 : 80.0;
+    final officialTitle = _resolveOfficialTitle(brandConfig);
     final isIosTab = kIsWeb && (_webCaps?.isIosBrowserWithoutPush ?? false);
     final isIosNative = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
@@ -327,13 +356,10 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           SizedBox(height: isWide ? 10 : 20),
-                          Image.asset(
-                            'assets/media/paladin.png',
-                            height: isWide ? 60 : 80,
-                          ),
+                          _buildBrandLogo(brandConfig, logoHeight),
                           SizedBox(height: isWide ? 16 : 24),
                           Text(
-                            'Bienvenido a Paladín',
+                            officialTitle,
                             style: TextStyle(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,

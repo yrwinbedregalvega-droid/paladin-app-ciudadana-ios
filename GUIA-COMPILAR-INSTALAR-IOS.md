@@ -40,7 +40,8 @@ Apple permite firmar e instalar aplicaciones propias usando un **Apple ID gratui
 ### Limitaciones de Apple con cuenta gratuita (*Personal Team*)
 * **Duración de 7 días:** pasado ese plazo, iOS deja de abrir la app hasta volver a firmarla/refrescarla.
 * **Sin Push nativo (APNs):** Apple bloquea las notificaciones *Push* en segundo plano en perfiles gratuitos. El botón SOS, GPS en vivo, mapa MapLibre, transmisión WebRTC de video/audio, reportes y alertas en vivo mientras la app está abierta funcionan con normalidad.
-* **Demos sin cables:** para mostrar la app a clientes en cualquier iPhone sin caducidad ni cables, también puedes abrir `https://ia.paladin.com.pe/ciudadana/` en Safari y tocar **Compartir → Añadir a pantalla de inicio** (PWA).
+* **Demos sin cables:** para mostrar la app a clientes en cualquier iPhone sin caducidad ni cables, también puedes abrir `https://ia.paladin.com.pe/ciudadana/` en Safari y tocar **Compartir → Añadir a pantalla de inicio** (PWA), la cual recibe automáticamente el ícono dinámico `apple-touch-icon.png` configurado en Marca Blanca.
+* **Íconos y avisos de actualización:** tanto el `.ipa` nativo (`AppIcon.appiconset` sobre `#020617`) como la PWA mantienen el tamaño visual unificado con **App Serenazgo**. Si la Central publica una versión superior (`GET /api/ciudadana/version`), la app mostrará un aviso para reinstalar el `.ipa` actualizado (o recargar la PWA en Safari).
 
 ---
 
@@ -65,16 +66,18 @@ cd ios && pod install --repo-update && cd ..
   1. La Municipalidad debe contar con cuenta **Apple Developer Program** como **Organización** (con código D-U-N-S gratuito; las entidades gubernamentales con apps gratuitas pueden solicitar la exoneración anual *Apple Developer Program Membership Fee Waiver* si Apple la habilita para su entidad).
   2. El soporte nativo **APNs** ya está implementado tanto en la app como en el backend (`backend/apns_push.js`) sin depender de Firebase:
      * En **Xcode** activa `Signing & Capabilities → + Capability → Push Notifications` y `Background Modes → Remote notifications` (o ejecuta el workflow de GitHub Actions con **`enable_apns = true`** antes de firmar y subir a App Store Connect).
-     * En el servidor **Paladín**, copia la llave `.p8` de Apple Developer de la Municipalidad y configura en `.env`:
+     * En el servidor **Paladín**, copia la llave `.p8` de Apple Developer de la Municipalidad y configura en `.env` (puedes montar el archivo con `APNS_KEY_PATH` o pasar su contenido PEM/Base64 en `APNS_PRIVATE_KEY_P8`):
        ```env
        APNS_KEY_ID=TU_KEY_ID
        APNS_TEAM_ID=TU_TEAM_ID
        APNS_BUNDLE_ID=pe.com.paladin.appCiudadana
        APNS_KEY_PATH=/etc/paladin/AuthKey_TU_KEY_ID.p8
+       # Alternativa sin montar archivo .p8:
+       APNS_PRIVATE_KEY_P8=
        APNS_USE_SANDBOX=false
        ```
-       Mientras esas variables estén vacías, el módulo APNs del servidor queda en espera sin afectar Android (`ntfy`), la PWA Web ni la Central.
-  3. Genera el `.ipa` oficial firmado con:
+       Mientras esas variables estén vacías, el módulo APNs del servidor (`backend/apns_push.js` + `POST /api/push/ios/register`) queda en espera sin afectar Android (`ntfy`), la PWA Web ni la Central.
+  3. Genera el `.ipa` oficial firmado (asegúrate de tener sincronizada la versión entre `pubspec.yaml` y `lib/services/app_update_service.dart`):
      ```bash
      flutter build ipa --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe
      ```

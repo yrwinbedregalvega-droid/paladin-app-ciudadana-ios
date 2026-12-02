@@ -57,6 +57,12 @@ import UserNotifications
       case "clearPendingNavigation":
         self.pendingNavigationTarget = nil
         result(nil)
+      case "getAppVersion":
+        let info = Bundle.main.infoDictionary
+        let version = (info?["CFBundleShortVersionString"] as? String) ?? ""
+        let buildStr = (info?["CFBundleVersion"] as? String) ?? "0"
+        let buildNum = Int(buildStr) ?? 0
+        result(["version": version, "buildNumber": buildNum])
       case "closeApp":
         result(true)
         DispatchQueue.main.async {

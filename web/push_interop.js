@@ -429,6 +429,42 @@ window.paladinReloadApp = function () {
   } catch (_) {}
 };
 
+window.paladinUpdateAndReloadApp = async function () {
+  try {
+    if (typeof window !== 'undefined' && 'caches' in window && window.caches) {
+      const keys = await window.caches.keys();
+      await Promise.all(
+        keys
+          .filter(function (k) {
+            return k.indexOf('paladin-ciudadana-') === 0 || k.indexOf('flutter-') === 0;
+          })
+          .map(function (k) {
+            return window.caches.delete(k);
+          })
+      );
+    }
+  } catch (_) {}
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator && navigator.serviceWorker) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(
+        regs.map(function (reg) {
+          return reg.unregister();
+        })
+      );
+    }
+  } catch (_) {}
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set('_u', String(Date.now()));
+    window.location.replace(url.toString());
+  } catch (_) {
+    try {
+      window.location.reload();
+    } catch (__) {}
+  }
+};
+
 window.paladinRedirectToUrl = function (url) {
   try {
     const target = String(url || '').trim();

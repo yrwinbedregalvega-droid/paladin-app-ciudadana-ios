@@ -1,12 +1,17 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:app_ciudadana/main.dart';
 import 'package:app_ciudadana/providers/api_providers.dart';
 import 'package:app_ciudadana/providers/providers.dart';
 import 'package:app_ciudadana/repositories/local_storage_repository.dart';
+import 'package:app_ciudadana/services/app_update_service.dart';
 import 'package:app_ciudadana/services/inactivity_timer_service.dart';
 import 'package:app_ciudadana/services/ios_push_service.dart';
 import 'package:app_ciudadana/services/push_service.dart';
@@ -15,7 +20,14 @@ import 'package:app_ciudadana/services/web_capabilities.dart';
 import 'package:app_ciudadana/utils/incident_visuals.dart';
 import 'package:app_ciudadana/views/disconnected_view.dart';
 import 'package:app_ciudadana/views/main_navigation.dart';
+import 'package:app_ciudadana/views/permissions_screen.dart';
 import 'package:app_ciudadana/views/startup_controller.dart';
+
+class _ActiveSosNotifier extends SosNotifier {
+  _ActiveSosNotifier() {
+    state = SosState(isActive: true);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -350,5 +362,240 @@ void main() {
     expect(IosPushService.isValidApnsToken('too-short'), isFalse);
     expect(IosPushService.isValidApnsToken('z' * 64), isFalse);
     expect(IosPushService.isValidApnsToken(null), isFalse);
+  });
+
+  testWidgets('PermissionsScreen renders dynamic white-label logo and institution name', (WidgetTester tester) async {
+    // Valid 1x1 transparent PNG
+    const sampleLogoDataUrl =
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
+    final customBrand = BrandConfig.fromMap({
+      'app_name': 'Alerta Miraflores',
+      'institution_name': 'MUNICIPALIDAD DISTRITAL DE MIRAFLORES',
+      'logo_base64': sampleLogoDataUrl,
+      'primary_color': '#14532D',
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          brandConfigProvider.overrideWith(
+            (ref) => BrandConfigNotifier(skipNetworkInit: true, initialState: customBrand),
+          ),
+        ],
+        child: const MaterialApp(home: PermissionsScreen()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('MUNICIPALIDAD DISTRITAL DE MIRAFLORES'), findsOneWidget);
+    expect(find.text('Bienvenido a Paladín'), findsNothing);
+    final memoryImages = tester.widgetList<Image>(find.byType(Image)).where((img) => img.image is MemoryImage);
+    expect(memoryImages.length, 1);
+    expect((memoryImages.first.image as MemoryImage).bytes, base64Decode(sampleLogoDataUrl.split(',').last));
+  });
+
+  testWidgets('PermissionsScreen falls back to static asset when no custom logo is configured', (WidgetTester tester) async {
+    final defaultBrand = BrandConfig.fromMap({
+      'app_name': 'Paladín v1.0',
+      'institution_name': 'CORPORACIÓN SECURITAS S.A.',
+      'logo_base64': '',
+    });
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          brandConfigProvider.overrideWith(
+            (ref) => BrandConfigNotifier(skipNetworkInit: true, initialState: defaultBrand),
+          ),
+        ],
+        child: const MaterialApp(home: PermissionsScreen()),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('CORPORACIÓN SECURITAS S.A.'), findsOneWidget);
+    expect(find.text('Bienvenido a Paladín'), findsNothing);
+    final assetImages = tester.widgetList<Image>(find.byType(Image)).where((img) => img.image is AssetImage);
+    expect(assetImages.length, 1);
+    expect((assetImages.first.image as AssetImage).assetName, 'assets/media/paladin.png');
+  });
+
+  test('kCompiledAppVersion and kCompiledAppBuildNumber match pubspec.yaml version', () {
+    final pubspec = File('pubspec.yaml').readAsStringSync();
+    final match = RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)(?:\+([0-9]+))?', multiLine: true)
+        .firstMatch(pubspec);
+    expect(match, isNotNull);
+    final pubVer = match!.group(1)!;
+    final pubBuild = int.parse(match.group(2) ?? '0');
+    expect('$kCompiledAppVersion+$kCompiledAppBuildNumber', '$pubVer+$pubBuild');
+  });
+
+  test('AppUpdateService.isRemoteNewer compares semver and build numbers accurately', () {
+    expect(
+      AppUpdateService.isRemoteNewer(
+        localVersion: '3.0.2',
+        localBuild: 4,
+        remoteVersion: '3.0.3',
+        remoteBuild: 1,
+      ),
+      isTrue,
+    );
+    expect(
+      AppUpdateService.isRemoteNewer(
+        localVersion: '3.0.2',
+        localBuild: 4,
+        remoteVersion: '3.1.0',
+        remoteBuild: 1,
+      ),
+      isTrue,
+    );
+    expect(
+      AppUpdateService.isRemoteNewer(
+        localVersion: '3.0.2',
+        localBuild: 4,
+        remoteVersion: '3.0.2',
+        remoteBuild: 5,
+      ),
+      isTrue,
+    );
+    expect(
+      AppUpdateService.isRemoteNewer(
+        localVersion: '3.0.2',
+        localBuild: 4,
+        remoteVersion: '3.0.2',
+        remoteBuild: 4,
+      ),
+      isFalse,
+    );
+    expect(
+      AppUpdateService.isRemoteNewer(
+        localVersion: '3.1.0',
+        localBuild: 5,
+        remoteVersion: '3.0.2',
+        remoteBuild: 9,
+      ),
+      isFalse,
+    );
+  });
+
+  test('AppUpdateService.fetchUpdateStatus falls back to version.json when API endpoint is unavailable', () async {
+    final mockClient = MockClient((request) async {
+      if (request.url.path == '/api/ciudadana/version') {
+        return http.Response('Not found', 404);
+      }
+      if (request.url.path == '/ciudadana/version.json') {
+        return http.Response(
+          jsonEncode({'version': '3.1.0', 'build_number': '7'}),
+          200,
+        );
+      }
+      return http.Response('', 500);
+    });
+
+    final status = await AppUpdateService.fetchUpdateStatus(
+      'https://ia.paladin.com.pe',
+      client: mockClient,
+      localOverride: const AppVersionInfo(version: '3.0.2', buildNumber: 4),
+    );
+
+    expect(status, isNotNull);
+    expect(status!.isUpdateAvailable, isTrue);
+    expect(status.remoteVersion.fullVersion, '3.1.0+7');
+    expect(
+      status.apkDownloadUrl,
+      'https://ia.paladin.com.pe/android/paladin-ciudadana-release.apk?v=3.1.0_7',
+    );
+  });
+
+  testWidgets('MainNavigation prompts update dialog and keeps banner after "Más tarde", but suppresses modal during SOS', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    SharedPreferences.setMockInitialValues({'hasCompletedOnboarding': true});
+    await LocalStorageRepository().init();
+
+    const availableUpdate = AppUpdateStatus(
+      isUpdateAvailable: true,
+      localVersion: AppVersionInfo(version: '3.0.2', buildNumber: 4),
+      remoteVersion: AppVersionInfo(version: '3.1.0', buildNumber: 5),
+      apkAvailable: true,
+      apkDownloadUrl: 'https://ia.paladin.com.pe/android/paladin-ciudadana-release.apk?v=3.1.0_5',
+      pwaUrl: 'https://ia.paladin.com.pe/ciudadana/',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          brandConfigProvider.overrideWith((ref) => BrandConfigNotifier(skipNetworkInit: true)),
+          appUpdateProvider.overrideWith(
+            (ref) => AppUpdateNotifier(skipNetworkInit: true, initialState: availableUpdate),
+          ),
+        ],
+        child: MaterialApp(
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
+          home: const MainNavigation(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Actualización Disponible'), findsOneWidget);
+    expect(find.text('Tu versión: v3.0.2+4'), findsOneWidget);
+    expect(find.text('Versión en Central: v3.1.0+5'), findsOneWidget);
+    expect(find.text('Nueva versión disponible (v3.1.0)'), findsOneWidget);
+
+    await tester.tap(find.text('Más tarde'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Actualización Disponible'), findsNothing);
+    expect(find.text('Nueva versión disponible (v3.1.0)'), findsOneWidget);
+  });
+
+  testWidgets('MainNavigation suppresses update modal during active SOS', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    SharedPreferences.setMockInitialValues({'hasCompletedOnboarding': true});
+    await LocalStorageRepository().init();
+
+    const availableUpdate = AppUpdateStatus(
+      isUpdateAvailable: true,
+      localVersion: AppVersionInfo(version: '3.0.2', buildNumber: 4),
+      remoteVersion: AppVersionInfo(version: '3.1.0', buildNumber: 5),
+      apkAvailable: true,
+      apkDownloadUrl: 'https://ia.paladin.com.pe/android/paladin-ciudadana-release.apk?v=3.1.0_5',
+      pwaUrl: 'https://ia.paladin.com.pe/ciudadana/',
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          brandConfigProvider.overrideWith((ref) => BrandConfigNotifier(skipNetworkInit: true)),
+          sosProvider.overrideWith((ref) => _ActiveSosNotifier()),
+          appUpdateProvider.overrideWith(
+            (ref) => AppUpdateNotifier(skipNetworkInit: true, initialState: availableUpdate),
+          ),
+        ],
+        child: MaterialApp(
+          scaffoldMessengerKey: rootScaffoldMessengerKey,
+          home: const MainNavigation(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Actualización Disponible'), findsNothing);
+    expect(find.text('Nueva versión disponible (v3.1.0)'), findsOneWidget);
   });
 }

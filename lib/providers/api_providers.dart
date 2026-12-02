@@ -253,8 +253,8 @@ class BrandConfig {
 
   const BrandConfig({
     this.appName = 'PALADÍN',
-    this.institutionName = 'Municipalidad Distrital de Cocachacra',
-    this.jurisdictionName = 'Cocachacra',
+    this.institutionName = 'MUNICIPALIDAD DISTRITAL',
+    this.jurisdictionName = 'DISTRITO',
     this.unitTerm = 'Serenazgo',
     this.sosButtonText = 'SOS',
     this.colorMode = 'unified',
@@ -371,10 +371,10 @@ class BrandConfig {
           : 'PALADÍN',
       institutionName: (map['institution_name']?.toString().isNotEmpty == true)
           ? map['institution_name'].toString()
-          : 'Municipalidad Distrital de Cocachacra',
+          : 'MUNICIPALIDAD DISTRITAL',
       jurisdictionName: (map['jurisdiction_name']?.toString().isNotEmpty == true)
           ? map['jurisdiction_name'].toString()
-          : 'Cocachacra',
+          : 'DISTRITO',
       unitTerm: (map['unit_term']?.toString().isNotEmpty == true)
           ? map['unit_term'].toString()
           : 'Serenazgo',
@@ -415,8 +415,13 @@ class BrandConfig {
 class BrandConfigNotifier extends StateNotifier<BrandConfig> {
   StreamSubscription<Map<String, dynamic>>? _wsSub;
 
-  BrandConfigNotifier({bool skipNetworkInit = false})
-      : super(skipNetworkInit ? const BrandConfig() : BrandConfig.fromMap(LocalStorageRepository().getBrandConfigCache())) {
+  BrandConfigNotifier({bool skipNetworkInit = false, BrandConfig? initialState})
+      : super(
+          initialState ??
+              (skipNetworkInit
+                  ? const BrandConfig()
+                  : BrandConfig.fromMap(LocalStorageRepository().getBrandConfigCache())),
+        ) {
     if (!skipNetworkInit) {
       _init();
     }

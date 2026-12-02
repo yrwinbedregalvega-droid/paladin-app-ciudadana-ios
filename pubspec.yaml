@@ -62,9 +62,12 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   remove_alpha_ios: true
-  image_path: "assets/media/paladin_icon.png"
+  background_color_ios: "#020617"
+  image_path: "tool/paladin_icon_legacy.png"
+  image_path_ios: "tool/paladin_icon_ios.png"
   adaptive_icon_background: "#020617"
-  adaptive_icon_foreground: "assets/media/paladin_icon.png"
+  adaptive_icon_foreground: "tool/paladin_icon_adaptive_fg.png"
+  adaptive_icon_foreground_inset: 0
 
 flutter_native_splash:
   color: "#0F2B5C"

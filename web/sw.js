@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'v3';
+const CACHE_VERSION = 'v5';
 const SHELL_CACHE = `paladin-ciudadana-shell-${CACHE_VERSION}`;
 const RUNTIME_CACHE = `paladin-ciudadana-assets-${CACHE_VERSION}`;
 
@@ -26,7 +26,9 @@ function isBypassPath(pathname) {
     pathname.startsWith('/whip/') ||
     pathname === '/ciudadana/sw.js' ||
     pathname === '/ciudadana/manifest.json' ||
+    pathname === '/ciudadana/version.json' ||
     pathname === '/ciudadana/splash-ios.png' ||
+    pathname === '/ciudadana/icons/apple-touch-icon.png' ||
     pathname.startsWith('/ciudadana/icons/Icon-maskable-')
   );
 }
@@ -48,8 +50,7 @@ function isNetworkFirstShellPath(pathname) {
     pathname === '/ciudadana/' ||
     pathname === '/ciudadana/index.html' ||
     pathname === '/ciudadana/flutter_bootstrap.js' ||
-    pathname === '/ciudadana/push_interop.js' ||
-    pathname === '/ciudadana/version.json'
+    pathname === '/ciudadana/push_interop.js'
   );
 }
 

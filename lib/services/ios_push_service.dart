@@ -116,6 +116,17 @@ class IosPushService {
     } catch (_) {}
   }
 
+  Future<Map<String, dynamic>?> getNativeAppVersion() async {
+    if (!isIosNative) return null;
+    try {
+      final raw = await _channel.invokeMapMethod<String, dynamic>('getAppVersion');
+      if (raw != null) {
+        return Map<String, dynamic>.from(raw);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Future<bool> closeApp() async {
     if (!isIosNative) return false;
     try {

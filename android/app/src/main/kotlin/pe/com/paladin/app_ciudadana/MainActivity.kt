@@ -1,6 +1,7 @@
 package pe.com.paladin.app_ciudadana
 
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -337,6 +338,33 @@ class MainActivity : FlutterActivity() {
                     val target = pendingNavigation
                     pendingNavigation = null
                     result.success(target)
+                }
+                "getAppVersion" -> {
+                    try {
+                        val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            packageManager.getPackageInfo(
+                                packageName,
+                                PackageManager.PackageInfoFlags.of(0)
+                            )
+                        } else {
+                            @Suppress("DEPRECATION")
+                            packageManager.getPackageInfo(packageName, 0)
+                        }
+                        val buildNumber = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            pInfo.longVersionCode.toInt()
+                        } else {
+                            @Suppress("DEPRECATION")
+                            pInfo.versionCode
+                        }
+                        result.success(
+                            mapOf(
+                                "version" to (pInfo.versionName ?: ""),
+                                "buildNumber" to buildNumber
+                            )
+                        )
+                    } catch (e: Exception) {
+                        result.success(null)
+                    }
                 }
                 "clearPendingNavigation" -> {
                     pendingNavigation = null

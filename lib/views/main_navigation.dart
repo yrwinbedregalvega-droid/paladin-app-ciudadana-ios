@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../main.dart';
+import '../services/app_update_service.dart';
 import '../services/websocket_service.dart';
 import '../services/inactivity_timer_service.dart';
 import '../services/ios_push_service.dart';
@@ -18,6 +20,7 @@ import 'services_view.dart';
 import 'profile_view.dart';
 import 'welfare_view.dart';
 import 'disconnected_view.dart';
+import 'stub_reload.dart' if (dart.library.js_interop) 'web_reload.dart';
 import 'package:flutter/foundation.dart';
 
 final selectedIndexProvider = StateProvider<int>((ref) => 0);
@@ -40,6 +43,8 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   StreamSubscription? _welfareDispatchApprovedSub;
   StreamSubscription? _pushClickSub;
   StreamSubscription<String>? _iosNavSub;
+  String? _promptedUpdateVersion;
+  bool _isUpdateDialogOpen = false;
 
   void _openAlertsSection() {
     if (!mounted) return;
@@ -89,6 +94,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
       _consumeNativeNotificationNavigation();
       WebsocketService().ensureConnected(baseUrl);
       ref.read(welfareProvider.notifier).syncWithServer();
+      ref.read(appUpdateProvider.notifier).checkForUpdate();
     }
   }
 
@@ -392,15 +398,223 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     );
   }
 
+  bool _canPromptUpdateSafely() {
+    final sos = ref.read(sosProvider);
+    final welfare = ref.read(welfareProvider);
+    return !sos.isActive &&
+        !sos.isConnecting &&
+        !welfare.isActive &&
+        !welfare.isAlertPendingConfirmation;
+  }
+
+  Future<void> _triggerPlatformUpdate(AppUpdateStatus status) async {
+    if (kIsWeb) {
+      updateAndReloadApp();
+      return;
+    }
+
+    final targetUrl = _isAndroidNative ? status.apkDownloadUrl : status.pwaUrl;
+    if (_isAndroidNative && !status.apkAvailable) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('El instalador APK aún no está publicado en el servidor de la Central.'),
+          ),
+        );
+      }
+      return;
+    }
+
+    final uri = Uri.tryParse(targetUrl);
+    final launched = uri != null &&
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo abrir el enlace de actualización desde el dispositivo.'),
+        ),
+      );
+    }
+  }
+
+  Future<void> _showUpdateAvailableDialog(AppUpdateStatus status) async {
+    if (!mounted || _isUpdateDialogOpen) return;
+    _isUpdateDialogOpen = true;
+    _promptedUpdateVersion = status.remoteVersion.fullVersion;
+
+    final brandConfig = ref.read(brandConfigProvider);
+    final primaryColor = brandConfig.effectivePrimaryColor;
+    final buttonColor = brandConfig.buttonColor;
+    final brandLabel = brandConfig.institutionName.trim().isNotEmpty
+        ? brandConfig.institutionName.trim()
+        : brandConfig.appName;
+
+    final String actionHint;
+    final String primaryBtnLabel;
+    if (kIsWeb) {
+      actionHint = 'Pulsa "Actualizar ahora" para recargar la última versión disponible en la Central.';
+      primaryBtnLabel = 'Actualizar ahora';
+    } else if (_isIosNative) {
+      actionHint =
+          'Instala la nueva versión (.ipa) distribuida por tu institución o abre la versión Web actualizada en Safari.';
+      primaryBtnLabel = 'Abrir Web actualizada';
+    } else {
+      actionHint =
+          'Descarga e instala la nueva versión oficial desde la Central para mantener todas las funciones al día.';
+      primaryBtnLabel = 'Actualizar ahora';
+    }
+
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Row(
+            children: [
+              Icon(Icons.system_update, color: primaryColor),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Actualización Disponible',
+                  style: TextStyle(fontWeight: FontWeight.bold, color: primaryColor, fontSize: 18),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '$brandLabel publicó una nueva versión de App Ciudadana en la Central.',
+                style: const TextStyle(fontSize: 14, color: Colors.black87, height: 1.35),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Tu versión: v${status.localVersion.fullVersion}',
+                      style: const TextStyle(fontSize: 12.5, color: Colors.blueGrey),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Versión en Central: v${status.remoteVersion.fullVersion}',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        color: primaryColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                actionHint,
+                style: const TextStyle(fontSize: 13, color: Colors.blueGrey, height: 1.35),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Más tarde', style: TextStyle(fontWeight: FontWeight.bold)),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(ctx);
+                _triggerPlatformUpdate(status);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: buttonColor,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(primaryBtnLabel, style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _isUpdateDialogOpen = false;
+    }
+  }
+
+  Widget _buildUpdateBanner(AppUpdateStatus status, BrandConfig brandConfig) {
+    final accent = brandConfig.buttonColor;
+    return Material(
+      color: const Color(0xFFFEF3C7),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: const BoxDecoration(
+          border: Border(bottom: BorderSide(color: Color(0xFFFDE68A), width: 1)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.system_update_alt, color: Color(0xFFB45309), size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Nueva versión disponible (v${status.remoteVersion.shortLabel})',
+                style: const TextStyle(
+                  color: Color(0xFF92400E),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: () => _showUpdateAvailableDialog(status),
+              style: TextButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                minimumSize: const Size(0, 30),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text(
+                'Actualizar',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   final Set<int> _visitedPages = {0};
 
   @override
   Widget build(BuildContext context) {
     final selectedIndex = ref.watch(selectedIndexProvider);
     final brandConfig = ref.watch(brandConfigProvider);
+    final updateStatus = ref.watch(appUpdateProvider);
     final primaryColor = brandConfig.effectivePrimaryColor;
     final secondaryColor = brandConfig.effectiveSecondaryColor;
     _visitedPages.add(selectedIndex);
+
+    if (updateStatus != null &&
+        updateStatus.isUpdateAvailable &&
+        _promptedUpdateVersion != updateStatus.remoteVersion.fullVersion &&
+        !_isUpdateDialogOpen &&
+        _canPromptUpdateSafely()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (_canPromptUpdateSafely()) {
+          _showUpdateAvailableDialog(updateStatus);
+        }
+      });
+    }
 
     final List<Widget> pages = [
       const HomeView(),
@@ -470,9 +684,17 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
           const SizedBox(width: 6),
         ],
       ),
-      body: IndexedStack(
-        index: selectedIndex,
-        children: pages,
+      body: Column(
+        children: [
+          if (updateStatus != null && updateStatus.isUpdateAvailable)
+            _buildUpdateBanner(updateStatus, brandConfig),
+          Expanded(
+            child: IndexedStack(
+              index: selectedIndex,
+              children: pages,
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: Container(
         decoration: BoxDecoration(

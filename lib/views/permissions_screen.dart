@@ -8,6 +8,7 @@ import '../providers/api_providers.dart';
 import '../repositories/local_storage_repository.dart';
 import '../services/push_service.dart';
 import '../services/web_capabilities.dart';
+import '../widgets/server_link_dialog.dart';
 import 'main_navigation.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
@@ -460,7 +461,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.all(24.0),
+                    padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       boxShadow: [
@@ -471,36 +472,54 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen> {
                         ),
                       ],
                     ),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: 54,
-                      child: ElevatedButton(
-                        onPressed: _isRequesting ? null : _requestPermissions,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ref.watch(brandConfigProvider).buttonColor,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: ElevatedButton(
+                            onPressed: _isRequesting ? null : _requestPermissions,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: ref.watch(brandConfigProvider).buttonColor,
+                              foregroundColor: Colors.white,
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: _isRequesting
+                                ? const SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.white,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Text(
+                                    'Conceder Permisos y Continuar',
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
                           ),
                         ),
-                        child: _isRequesting
-                            ? const SizedBox(
-                                height: 24,
-                                width: 24,
-                                child: CircularProgressIndicator(
-                                  color: Colors.white,
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text(
-                                'Conceder Permisos y Continuar',
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                      ),
+                        if (!kIsWeb)
+                          TextButton(
+                            onPressed: _isRequesting ? null : () => showServerLinkDialog(context, ref),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.only(top: 6),
+                              minimumSize: const Size(0, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: Text(
+                              'Servidor: ${Uri.tryParse(baseUrl)?.host.isNotEmpty == true ? Uri.parse(baseUrl).host : baseUrl}',
+                              style: const TextStyle(fontSize: 11.5, color: Colors.blueGrey),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ],

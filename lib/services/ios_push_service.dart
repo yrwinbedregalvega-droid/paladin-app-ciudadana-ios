@@ -13,6 +13,12 @@ class IosPushService {
   final StreamController<String> _navController = StreamController<String>.broadcast();
   Stream<String> get onNavigateTarget => _navController.stream;
 
+  final StreamController<String> _serverLinkController = StreamController<String>.broadcast();
+  Stream<String> get onServerLink => _serverLinkController.stream;
+
+  final StreamController<String> _sosResumeController = StreamController<String>.broadcast();
+  Stream<String> get onSosResumeSignal => _sosResumeController.stream;
+
   bool get isIosNative => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   bool _initialized = false;
@@ -54,6 +60,18 @@ class IosPushService {
           case 'navigateToWelfare':
             await _clearPendingNavigation();
             _navController.add('welfare');
+            break;
+          case 'linkServerUrl':
+            final url = call.arguments?.toString().trim();
+            if (url != null && url.isNotEmpty) {
+              _serverLinkController.add(url);
+            }
+            break;
+          case 'onSosAppBecameActive':
+            _sosResumeController.add('became_active');
+            break;
+          case 'onAudioInterruptionEnded':
+            _sosResumeController.add('audio_interruption_ended');
             break;
         }
       });
@@ -109,6 +127,17 @@ class IosPushService {
     }
   }
 
+  Future<String?> consumePendingServerLink() async {
+    if (!isIosNative) return null;
+    try {
+      final link = await _channel.invokeMethod<String>('consumePendingServerLink');
+      final clean = link?.trim();
+      return (clean != null && clean.isNotEmpty) ? clean : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _clearPendingNavigation() async {
     if (!isIosNative) return;
     try {
@@ -125,6 +154,20 @@ class IosPushService {
       }
     } catch (_) {}
     return null;
+  }
+
+  Future<void> startSosSession() async {
+    if (!isIosNative) return;
+    try {
+      await _channel.invokeMethod('startSosSession');
+    } catch (_) {}
+  }
+
+  Future<void> stopSosSession() async {
+    if (!isIosNative) return;
+    try {
+      await _channel.invokeMethod('stopSosSession');
+    } catch (_) {}
   }
 
   Future<bool> closeApp() async {

@@ -11,6 +11,7 @@ import '../models/models.dart';
 import '../repositories/local_storage_repository.dart';
 import '../services/websocket_service.dart';
 import '../services/citizen_auth_service.dart';
+import '../services/ios_push_service.dart';
 import '../services/tactical_resilience_service.dart';
 import '../services/wakelock_service.dart';
 import '../services/inactivity_timer_service.dart';
@@ -128,13 +129,102 @@ class SosNotifier extends StateNotifier<SosState> {
     });
   }
 
+  static const MethodChannel _nativeChannel = MethodChannel('com.paladin/app');
+
+  /// Configura la sesión de audio de comunicación VoIP/táctica para mantener
+  /// captura de micrófono y reproducción de altavoz al pasar a segundo plano.
+  static Future<void> configureNativeSosAudio() async {
+    if (kIsWeb) return;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await Helper.setAndroidAudioConfiguration(
+          AndroidAudioConfiguration(
+            manageAudioFocus: true,
+            androidAudioMode: AndroidAudioMode.inCommunication,
+            androidAudioFocusMode: AndroidAudioFocusMode.gain,
+            androidAudioStreamType: AndroidAudioStreamType.voiceCall,
+            androidAudioAttributesUsageType: AndroidAudioAttributesUsageType.voiceCommunication,
+            androidAudioAttributesContentType: AndroidAudioAttributesContentType.speech,
+            forceHandleAudioRouting: true,
+          ),
+        );
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await Helper.setAppleAudioConfiguration(
+          AppleAudioConfiguration(
+            appleAudioCategory: AppleAudioCategory.playAndRecord,
+            appleAudioCategoryOptions: {
+              AppleAudioCategoryOption.allowBluetooth,
+              AppleAudioCategoryOption.defaultToSpeaker,
+              AppleAudioCategoryOption.mixWithOthers,
+            },
+            appleAudioMode: AppleAudioMode.voiceChat,
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('[SOS Audio] No se pudo configurar perfil nativo de audio: $e');
+    }
+  }
+
+  /// Activa el Foreground Service nativo (cámara|micrófono|ubicación en Android)
+  /// o la sesión AVAudioSession/BackgroundTask en iOS mientras el SOS esté activo.
+  static Future<void> startNativeSosProtection({
+    String? alertId,
+    bool hasCamera = true,
+    bool hasMicrophone = true,
+  }) async {
+    if (kIsWeb) return;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _nativeChannel.invokeMethod('startSosForeground', {
+          'alertId': alertId ?? '',
+          'hasCamera': hasCamera,
+          'hasMicrophone': hasMicrophone,
+        });
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await IosPushService().startSosSession();
+      }
+    } catch (e) {
+      debugPrint('[SOS Foreground] No se pudo iniciar protección en segundo plano: $e');
+    }
+  }
+
+  static Future<void> stopNativeSosProtection() async {
+    if (kIsWeb) return;
+    try {
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _nativeChannel.invokeMethod('stopSosForeground');
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await IosPushService().stopSosSession();
+      }
+    } catch (_) {}
+  }
+
+  static Future<bool> moveAppToBackground() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return await _nativeChannel.invokeMethod<bool>('moveTaskToBack') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   WebSocketChannel? _signalingChannel;
+  StreamSubscription? _signalingSub;
   RTCPeerConnection? _peerConnection;
+  MediaStream? _localStream;
   MediaStream? _remoteStream;
   MediaStream? get remoteStream => _remoteStream;
   final List<RTCIceCandidate> _pendingRemoteCandidates = [];
   bool _hasRemoteDescription = false;
   bool _isNegotiatingOffer = false;
+  bool _isSosEnding = false;
+  bool _isRebuildingPeer = false;
+  String? _activeAlertId;
+  Map<String, dynamic> _iceConfig = {'iceServers': []};
+  Timer? _signalingReconnectTimer;
+  Timer? _signalingPingTimer;
+  Timer? _iceDisconnectGraceTimer;
 
   Future<Map<String, double>> _getInstantCoordinates() => _resolveInstantCoordinates();
 
@@ -165,7 +255,16 @@ class SosNotifier extends StateNotifier<SosState> {
   }
 
   Future<void> startSos(MediaStream? localStream) async {
+    _isSosEnding = false;
+    _localStream = localStream;
     InactivityTimerService().setSosOrWellnessActive(true, holder: 'sos');
+    unawaited(configureNativeSosAudio());
+    unawaited(
+      startNativeSosProtection(
+        hasCamera: localStream == null || localStream.getVideoTracks().isNotEmpty,
+        hasMicrophone: localStream == null || localStream.getAudioTracks().isNotEmpty,
+      ),
+    );
     state = state.copyWith(
       isActive: true,
       isConnecting: true,
@@ -232,7 +331,14 @@ class SosNotifier extends StateNotifier<SosState> {
             ],
           );
 
-          _connectWebRtc(alertId, localStream);
+          unawaited(
+            startNativeSosProtection(
+              alertId: alertId,
+              hasCamera: _localStream?.getVideoTracks().isNotEmpty ?? false,
+              hasMicrophone: _localStream?.getAudioTracks().isNotEmpty ?? false,
+            ),
+          );
+          _connectWebRtc(alertId, _localStream);
           _refineAndLockSceneLocation(alertId);
           return;
         }
@@ -286,13 +392,203 @@ class SosNotifier extends StateNotifier<SosState> {
     );
   }
 
+  void updateLocalStream(MediaStream? stream) {
+    _localStream = stream;
+  }
+
   void _connectWebRtc(String alertId, MediaStream? localStream) async {
+    if (_isSosEnding) return;
+    _activeAlertId = alertId;
+    if (localStream != null) {
+      _localStream = localStream;
+    }
     _hasRemoteDescription = false;
     _isNegotiatingOffer = false;
     _pendingRemoteCandidates.clear();
 
     try {
+      await configureNativeSosAudio();
+      Map<String, dynamic> iceConfig = {'iceServers': []};
+      try {
+        final turnRes = await CitizenAuthService()
+            .authorizedGet(baseUrl, '/api/turn_credentials')
+            .timeout(const Duration(seconds: 4));
+        if (turnRes.statusCode == 200) {
+          iceConfig = json.decode(turnRes.body);
+        }
+      } catch (_) {}
+      _iceConfig = iceConfig;
+
+      if (_isSosEnding || !state.isActive) return;
+
+      await _createAndBindPeerConnection(alertId, _iceConfig);
+      if (_isSosEnding || !state.isActive) return;
+
+      await _openSignalingChannel(alertId);
+    } catch (e) {
+      debugPrint("Error configurando WebRTC: $e");
+    }
+  }
+
+  Future<void> _createAndBindPeerConnection(
+    String alertId,
+    Map<String, dynamic> iceConfig,
+  ) async {
+    _iceDisconnectGraceTimer?.cancel();
+    _iceDisconnectGraceTimer = null;
+    _hasRemoteDescription = false;
+    _isNegotiatingOffer = false;
+    _pendingRemoteCandidates.clear();
+
+    final previousPc = _peerConnection;
+    _peerConnection = null;
+    if (previousPc != null) {
+      try {
+        await previousPc.close();
+      } catch (_) {}
+    }
+
+    final pc = await createPeerConnection(iceConfig, {
+      'mandatory': {
+        'OfferToReceiveAudio': true,
+        'OfferToReceiveVideo': true,
+      },
+      'optional': [],
+    });
+    _peerConnection = pc;
+
+    final stream = _localStream;
+    if (stream != null) {
+      for (final track in stream.getTracks()) {
+        track.enabled = true;
+        await pc.addTrack(track, stream);
+      }
+    }
+
+    pc.onTrack = (RTCTrackEvent event) async {
+      debugPrint("[WebRTC Citizen] Track recibido desde Central: ${event.track.kind}");
+      if (event.streams.isNotEmpty) {
+        _remoteStream = event.streams[0];
+      }
+      if (event.track.kind == 'audio') {
+        event.track.enabled = true;
+        try {
+          await Helper.setSpeakerphoneOn(true);
+          debugPrint("[WebRTC Citizen] Altavoz activado exitosamente.");
+        } catch (e) {
+          debugPrint("Error activando altavoz en celular: $e");
+        }
+      }
+    };
+
+    pc.onIceCandidate = (candidate) {
+      if (_isSosEnding) return;
+      _sendSignal('central', alertId, {
+        'type': 'candidate',
+        'candidate': candidate.toMap(),
+      });
+    };
+
+    pc.onIceConnectionState = (iceState) {
+      if (_isSosEnding || _peerConnection != pc) return;
+      debugPrint('[WebRTC Citizen] ICE state (#$alertId): $iceState');
+      if (iceState == RTCIceConnectionState.RTCIceConnectionStateConnected ||
+          iceState == RTCIceConnectionState.RTCIceConnectionStateCompleted) {
+        _iceDisconnectGraceTimer?.cancel();
+        _iceDisconnectGraceTimer = null;
+      } else if (iceState == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        _iceDisconnectGraceTimer ??= Timer(const Duration(seconds: 3), () {
+          _iceDisconnectGraceTimer = null;
+          if (!_isSosEnding && state.isActive && !state.isResolved && _peerConnection == pc) {
+            _renegotiateOffer(alertId, iceRestart: true);
+          }
+        });
+      } else if (iceState == RTCIceConnectionState.RTCIceConnectionStateFailed ||
+          iceState == RTCIceConnectionState.RTCIceConnectionStateClosed) {
+        _iceDisconnectGraceTimer?.cancel();
+        _iceDisconnectGraceTimer = null;
+        if (!_isSosEnding && state.isActive && !state.isResolved && _peerConnection == pc) {
+          unawaited(_rebuildPeerConnection(alertId));
+        }
+      }
+    };
+
+    pc.onConnectionState = (connState) {
+      if (_isSosEnding || _peerConnection != pc) return;
+      debugPrint('[WebRTC Citizen] PeerConnection state (#$alertId): $connState');
+      if (connState == RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        _iceDisconnectGraceTimer?.cancel();
+        _iceDisconnectGraceTimer = null;
+      } else if (connState == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
+          connState == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
+        if (!_isSosEnding && state.isActive && !state.isResolved && _peerConnection == pc) {
+          unawaited(_rebuildPeerConnection(alertId));
+        }
+      }
+    };
+  }
+
+  Future<void> _renegotiateOffer(String alertId, {bool iceRestart = false}) async {
+    final pc = _peerConnection;
+    if (_isSosEnding || pc == null || _isNegotiatingOffer || !state.isActive || state.isResolved) {
+      return;
+    }
+    _isNegotiatingOffer = true;
+    try {
+      _hasRemoteDescription = false;
+      _pendingRemoteCandidates.clear();
+      if (iceRestart) {
+        try {
+          await pc.restartIce();
+        } catch (_) {}
+      }
+      final offer = await pc.createOffer(
+        iceRestart ? <String, dynamic>{'iceRestart': true} : <String, dynamic>{},
+      );
+      await pc.setLocalDescription(offer);
+      _sendSignal('central', alertId, {
+        'type': 'offer',
+        'sdp': offer.toMap(),
+      });
+    } catch (e) {
+      debugPrint('[WebRTC Citizen] Error negociando offer (#$alertId): $e');
+    } finally {
+      _isNegotiatingOffer = false;
+    }
+  }
+
+  Future<void> _rebuildPeerConnection(String alertId) async {
+    if (_isSosEnding || _isRebuildingPeer || !state.isActive || state.isResolved) return;
+    _isRebuildingPeer = true;
+    try {
+      debugPrint('[WebRTC Citizen] Reconstruyendo PeerConnection SOS #$alertId sin detener pistas...');
+      await configureNativeSosAudio();
+      await _createAndBindPeerConnection(alertId, _iceConfig);
+      await _renegotiateOffer(alertId, iceRestart: false);
+    } catch (e) {
+      debugPrint('[WebRTC Citizen] Error reconstruyendo PeerConnection (#$alertId): $e');
+    } finally {
+      _isRebuildingPeer = false;
+    }
+  }
+
+  Future<void> _openSignalingChannel(String alertId) async {
+    if (_isSosEnding || !state.isActive || state.isResolved) return;
+    _signalingReconnectTimer?.cancel();
+    _signalingReconnectTimer = null;
+    _signalingPingTimer?.cancel();
+    _signalingPingTimer = null;
+    await _signalingSub?.cancel();
+    _signalingSub = null;
+    try {
+      await _signalingChannel?.sink.close();
+    } catch (_) {}
+    _signalingChannel = null;
+
+    try {
       final token = await CitizenAuthService().ensureSessionToken(baseUrl);
+      if (_isSosEnding || !state.isActive || state.isResolved) return;
+
       final host = baseUrl.replaceFirst(RegExp(r'http(s)?://'), '');
       final wsProtocol = baseUrl.startsWith('https') ? 'wss' : 'ws';
       final wsUrl = Uri.parse('$wsProtocol://$host/ws').replace(
@@ -303,124 +599,141 @@ class SosNotifier extends StateNotifier<SosState> {
         },
       );
 
-      // Obtener credenciales TURN locales soberanas (Coturn) y armar PeerConnection ANTES de anunciar señal WS
-      Map<String, dynamic> iceConfig = {
-        'iceServers': []
-      };
+      final channel = WebSocketChannel.connect(wsUrl);
+      _signalingChannel = channel;
 
-      try {
-        final turnRes = await CitizenAuthService()
-            .authorizedGet(baseUrl, '/api/turn_credentials')
-            .timeout(const Duration(seconds: 4));
-        if (turnRes.statusCode == 200) {
-          iceConfig = json.decode(turnRes.body);
-        }
-      } catch (_) {}
-
-      final pc = await createPeerConnection(iceConfig, {
-        'mandatory': {
-          'OfferToReceiveAudio': true,
-          'OfferToReceiveVideo': true,
-        },
-        'optional': [],
-      });
-      _peerConnection = pc;
-
-      if (localStream != null) {
-        for (var track in localStream.getTracks()) {
-          await pc.addTrack(track, localStream);
-        }
-      }
-
-      pc.onTrack = (RTCTrackEvent event) async {
-        debugPrint("[WebRTC Citizen] Track recibido desde Central: ${event.track.kind}");
-        if (event.streams.isNotEmpty) {
-          _remoteStream = event.streams[0];
-        }
-        if (event.track.kind == 'audio') {
-          event.track.enabled = true;
-          try {
-            await Helper.setSpeakerphoneOn(true);
-            debugPrint("[WebRTC Citizen] Altavoz activado exitosamente.");
-          } catch (e) {
-            debugPrint("Error activando altavoz en celular: $e");
-          }
-        }
-      };
-
-      pc.onIceCandidate = (candidate) {
-        _sendSignal('central', alertId, {
-          'type': 'candidate',
-          'candidate': candidate.toMap(),
-        });
-      };
-
-      // Conectar señalización WS recién cuando PeerConnection y tracks ya están listos para responder request_offer
-      _signalingChannel = WebSocketChannel.connect(wsUrl);
-      _signalingChannel?.stream.listen((message) async {
+      _signalingPingTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+        if (_isSosEnding || _signalingChannel != channel) return;
         try {
-          final data = json.decode(message);
-          if (data['type'] == 'sos_status_update') {
-            final msg = data['payload']?['message'] ?? 'Actualización recibida';
-            state = state.copyWith(
-              sosStatusUpdates: [...state.sosStatusUpdates, '[OK] $msg'],
-            );
-          } else if (data['type'] == 'alert_resolved') {
-            final msg = data['message'] ?? 'La emergencia ha sido marcada como RESUELTA por la Central de Monitoreo.';
-            state = state.copyWith(
-              isResolved: true,
-              resolvedMessage: msg,
-              sosStatusUpdates: [
-                ...state.sosStatusUpdates,
-                '[OK] $msg'
-              ],
-            );
-          } else if (data['type'] == 'signal' && data['source'] == 'central') {
-            final payload = data['payload'];
-            if (payload['type'] == 'request_offer') {
-              if (_isNegotiatingOffer || _peerConnection == null) return;
-              _isNegotiatingOffer = true;
-              try {
-                _hasRemoteDescription = false;
-                _pendingRemoteCandidates.clear();
-                final offer = await _peerConnection!.createOffer();
-                await _peerConnection!.setLocalDescription(offer);
-                _sendSignal('central', alertId, {
-                  'type': 'offer',
-                  'sdp': offer.toMap(),
-                });
-              } finally {
-                _isNegotiatingOffer = false;
-              }
-            } else if (payload['type'] == 'answer') {
-              final sdp = payload['sdp'];
-              await _peerConnection?.setRemoteDescription(
-                RTCSessionDescription(sdp['sdp'], sdp['type']),
+          channel.sink.add(json.encode({'type': 'ping', 'alertId': alertId}));
+        } catch (_) {
+          _scheduleSignalingReconnect(alertId);
+        }
+      });
+
+      _signalingSub = channel.stream.listen(
+        (message) async {
+          if (_isSosEnding) return;
+          try {
+            final data = json.decode(message);
+            if (data['type'] == 'sos_status_update') {
+              final msg = data['payload']?['message'] ?? 'Actualización recibida';
+              state = state.copyWith(
+                sosStatusUpdates: [...state.sosStatusUpdates, '[OK] $msg'],
               );
-              _hasRemoteDescription = true;
-              for (final pending in List<RTCIceCandidate>.from(_pendingRemoteCandidates)) {
-                try {
-                  await _peerConnection?.addCandidate(pending);
-                } catch (_) {}
-              }
-              _pendingRemoteCandidates.clear();
-            } else if (payload['type'] == 'candidate' && payload['candidate'] != null) {
-              final c = payload['candidate'];
-              final candidate = RTCIceCandidate(c['candidate'], c['sdpMid'], c['sdpMLineIndex']);
-              if (_hasRemoteDescription) {
-                await _peerConnection?.addCandidate(candidate);
-              } else {
-                _pendingRemoteCandidates.add(candidate);
+            } else if (data['type'] == 'alert_resolved') {
+              final msg = data['message'] ?? 'La emergencia ha sido marcada como RESUELTA por la Central de Monitoreo.';
+              state = state.copyWith(
+                isResolved: true,
+                resolvedMessage: msg,
+                sosStatusUpdates: [
+                  ...state.sosStatusUpdates,
+                  '[OK] $msg'
+                ],
+              );
+            } else if (data['type'] == 'signal' && data['source'] == 'central') {
+              final payload = data['payload'];
+              if (payload['type'] == 'request_offer') {
+                await _renegotiateOffer(alertId, iceRestart: false);
+              } else if (payload['type'] == 'answer') {
+                final sdp = payload['sdp'];
+                await _peerConnection?.setRemoteDescription(
+                  RTCSessionDescription(sdp['sdp'], sdp['type']),
+                );
+                _hasRemoteDescription = true;
+                for (final pending in List<RTCIceCandidate>.from(_pendingRemoteCandidates)) {
+                  try {
+                    await _peerConnection?.addCandidate(pending);
+                  } catch (_) {}
+                }
+                _pendingRemoteCandidates.clear();
+              } else if (payload['type'] == 'candidate' && payload['candidate'] != null) {
+                final c = payload['candidate'];
+                final candidate = RTCIceCandidate(c['candidate'], c['sdpMid'], c['sdpMLineIndex']);
+                if (_hasRemoteDescription) {
+                  await _peerConnection?.addCandidate(candidate);
+                } else {
+                  _pendingRemoteCandidates.add(candidate);
+                }
               }
             }
+          } catch (err) {
+            debugPrint("Error procesando señal WS: $err");
           }
-        } catch (err) {
-          debugPrint("Error procesando señal WS: $err");
-        }
-      });
+        },
+        onDone: () {
+          if (_signalingChannel == channel) {
+            _signalingChannel = null;
+          }
+          _signalingPingTimer?.cancel();
+          _signalingPingTimer = null;
+          _scheduleSignalingReconnect(alertId);
+        },
+        onError: (err) {
+          debugPrint('[WebRTC Citizen] Error WS señalización SOS: $err');
+          if (_signalingChannel == channel) {
+            _signalingChannel = null;
+          }
+          _signalingPingTimer?.cancel();
+          _signalingPingTimer = null;
+          _scheduleSignalingReconnect(alertId);
+        },
+      );
     } catch (e) {
-      debugPrint("Error configurando WebRTC: $e");
+      debugPrint('[WebRTC Citizen] Error abriendo WS señalización SOS: $e');
+      _scheduleSignalingReconnect(alertId);
     }
+  }
+
+  void _scheduleSignalingReconnect(String alertId) {
+    if (_isSosEnding || !state.isActive || state.isResolved) return;
+    if (_signalingReconnectTimer?.isActive ?? false) return;
+    _signalingReconnectTimer = Timer(const Duration(milliseconds: 2500), () {
+      _signalingReconnectTimer = null;
+      if (!_isSosEnding && state.isActive && !state.isResolved) {
+        _openSignalingChannel(alertId);
+      }
+    });
+  }
+
+  Future<void> onAppResumedDuringSos() async {
+    if (_isSosEnding || !state.isActive || state.isResolved) return;
+    await configureNativeSosAudio();
+    final stream = _localStream;
+    if (stream != null) {
+      for (final track in stream.getTracks()) {
+        track.enabled = true;
+      }
+    }
+    try {
+      await Helper.setSpeakerphoneOn(true);
+    } catch (_) {}
+
+    final alertId = _activeAlertId ?? state.currentAlertId;
+    if (alertId == null || alertId.isEmpty) return;
+
+    if (_signalingChannel == null) {
+      await _openSignalingChannel(alertId);
+    }
+
+    final pc = _peerConnection;
+    if (pc == null) {
+      await _rebuildPeerConnection(alertId);
+      return;
+    }
+
+    try {
+      final iceState = await pc.getIceConnectionState();
+      final connState = await pc.getConnectionState();
+      if (iceState == RTCIceConnectionState.RTCIceConnectionStateFailed ||
+          iceState == RTCIceConnectionState.RTCIceConnectionStateClosed ||
+          connState == RTCPeerConnectionState.RTCPeerConnectionStateFailed ||
+          connState == RTCPeerConnectionState.RTCPeerConnectionStateClosed) {
+        await _rebuildPeerConnection(alertId);
+      } else if (iceState == RTCIceConnectionState.RTCIceConnectionStateDisconnected) {
+        await _renegotiateOffer(alertId, iceRestart: true);
+      }
+    } catch (_) {}
   }
 
   void _sendSignal(String target, String alertId, dynamic payload) {
@@ -434,29 +747,56 @@ class SosNotifier extends StateNotifier<SosState> {
     }
   }
 
-  Future<void> replaceVideoTrack(MediaStreamTrack newTrack) async {
+  Future<void> _replaceTrackByKind(String kind, MediaStreamTrack newTrack) async {
     final pc = _peerConnection;
     if (pc == null) return;
     try {
       final senders = await pc.getSenders();
       for (final sender in senders) {
-        if (sender.track?.kind == 'video') {
+        if (sender.track?.kind == kind) {
           await sender.replaceTrack(newTrack);
           return;
         }
       }
+      if (_localStream != null) {
+        await pc.addTrack(newTrack, _localStream!);
+        final alertId = _activeAlertId ?? state.currentAlertId;
+        if (alertId != null) {
+          await _renegotiateOffer(alertId, iceRestart: false);
+        }
+      }
     } catch (e) {
-      debugPrint("[WebRTC Citizen] No se pudo reemplazar pista de video: $e");
+      debugPrint("[WebRTC Citizen] No se pudo reemplazar pista '$kind': $e");
     }
   }
 
+  Future<void> replaceVideoTrack(MediaStreamTrack newTrack) => _replaceTrackByKind('video', newTrack);
+
+  Future<void> replaceAudioTrack(MediaStreamTrack newTrack) => _replaceTrackByKind('audio', newTrack);
+
   void endSos() {
+    _isSosEnding = true;
+    _isRebuildingPeer = false;
+    _signalingReconnectTimer?.cancel();
+    _signalingReconnectTimer = null;
+    _signalingPingTimer?.cancel();
+    _signalingPingTimer = null;
+    _iceDisconnectGraceTimer?.cancel();
+    _iceDisconnectGraceTimer = null;
+    _signalingSub?.cancel();
+    _signalingSub = null;
+    _activeAlertId = null;
+
     _hasRemoteDescription = false;
     _isNegotiatingOffer = false;
     _pendingRemoteCandidates.clear();
-    _signalingChannel?.sink.close();
+    try {
+      _signalingChannel?.sink.close();
+    } catch (_) {}
     _signalingChannel = null;
-    _peerConnection?.close();
+    try {
+      _peerConnection?.close();
+    } catch (_) {}
     _peerConnection = null;
 
     try {
@@ -464,10 +804,31 @@ class SosNotifier extends StateNotifier<SosState> {
     } catch (_) {}
     _remoteStream?.getTracks().forEach((track) => track.stop());
     _remoteStream = null;
+    _localStream?.getTracks().forEach((track) => track.stop());
+    _localStream = null;
 
+    unawaited(stopNativeSosProtection());
     InactivityTimerService().setSosOrWellnessActive(false, holder: 'sos');
 
-    state = SosState();
+    if (mounted) {
+      state = SosState();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isSosEnding = true;
+    _signalingReconnectTimer?.cancel();
+    _signalingPingTimer?.cancel();
+    _iceDisconnectGraceTimer?.cancel();
+    _signalingSub?.cancel();
+    try {
+      _signalingChannel?.sink.close();
+    } catch (_) {}
+    try {
+      _peerConnection?.close();
+    } catch (_) {}
+    super.dispose();
   }
 }
 

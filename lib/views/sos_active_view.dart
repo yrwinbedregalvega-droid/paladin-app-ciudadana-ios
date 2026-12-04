@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
-import 'package:wakelock_plus/wakelock_plus.dart';
 import '../providers/providers.dart';
+import '../services/ios_push_service.dart';
+import '../services/wakelock_service.dart';
 
 class SosActiveView extends ConsumerStatefulWidget {
   const SosActiveView({super.key});
@@ -12,25 +14,88 @@ class SosActiveView extends ConsumerStatefulWidget {
   ConsumerState<SosActiveView> createState() => _SosActiveViewState();
 }
 
-class _SosActiveViewState extends ConsumerState<SosActiveView> {
+class _SosActiveViewState extends ConsumerState<SosActiveView> with WidgetsBindingObserver {
   final RTCVideoRenderer _localRenderer = RTCVideoRenderer();
   bool _isRendererInitialized = false;
   MediaStream? _localStream;
   String _facingMode = 'user';
   bool _isSwitchingCamera = false;
+  bool _isInBackground = false;
+  bool _isRecoveringMedia = false;
+  bool _videoTrackEnded = false;
+  bool _audioTrackEnded = false;
+  bool _wakeLockHeld = false;
+  bool _sosStopped = false;
+  SosNotifier? _sosNotifier;
+  StreamSubscription<String>? _iosResumeSub;
 
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) {
-      WakelockPlus.enable().catchError((_) {});
+    _sosNotifier = ref.read(sosProvider.notifier);
+    WidgetsBinding.instance.addObserver(this);
+    _acquireWakeLock();
+    unawaited(SosNotifier.configureNativeSosAudio());
+    // Iniciar el Foreground Service en Android mientras MainActivity está en primer plano
+    // para garantizar captura continua de cámara y micrófono si el usuario minimiza la app.
+    unawaited(SosNotifier.startNativeSosProtection(hasCamera: true, hasMicrophone: true));
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      _iosResumeSub = IosPushService().onSosResumeSignal.listen((_) {
+        unawaited(_recoverMediaOnResume());
+      });
     }
     _initRenderer();
   }
 
+  void _acquireWakeLock() {
+    if (_wakeLockHeld) return;
+    _wakeLockHeld = true;
+    unawaited(WakelockService.requestWakeLock());
+  }
+
+  void _releaseWakeLock() {
+    if (!_wakeLockHeld) return;
+    _wakeLockHeld = false;
+    unawaited(WakelockService.releaseWakeLock());
+  }
+
+  void _bindTrackLifecycleListeners(MediaStream stream) {
+    _videoTrackEnded = false;
+    _audioTrackEnded = false;
+    for (final vTrack in stream.getVideoTracks()) {
+      vTrack.enabled = true;
+      vTrack.onEnded = () {
+        _videoTrackEnded = true;
+      };
+    }
+    for (final aTrack in stream.getAudioTracks()) {
+      aTrack.enabled = true;
+      aTrack.onEnded = () {
+        _audioTrackEnded = true;
+      };
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (_sosStopped) return;
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_isInBackground) return;
+      _isInBackground = true;
+      // Desvincular únicamente el renderer visual de Flutter en móvil; NO detener pistas ni PeerConnection.
+      if (!kIsWeb && _isRendererInitialized) {
+        _localRenderer.srcObject = null;
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      if (!_isInBackground) return;
+      _isInBackground = false;
+      unawaited(_recoverMediaOnResume());
+    }
+  }
+
   Future<void> _initRenderer() async {
     await _localRenderer.initialize();
-    _startCamera();
+    await _startCamera();
   }
 
   Future<void> _startCamera() async {
@@ -44,26 +109,127 @@ class _SosActiveViewState extends ConsumerState<SosActiveView> {
     };
 
     try {
+      await SosNotifier.configureNativeSosAudio();
       final stream = await navigator.mediaDevices.getUserMedia(mediaConstraints);
+      _bindTrackLifecycleListeners(stream);
       _localStream = stream;
       _localRenderer.srcObject = stream;
-      setState(() {
-        _isRendererInitialized = true;
-      });
+      if (mounted) {
+        setState(() {
+          _isRendererInitialized = true;
+        });
+      }
+      await SosNotifier.startNativeSosProtection(
+        hasCamera: stream.getVideoTracks().isNotEmpty,
+        hasMicrophone: stream.getAudioTracks().isNotEmpty,
+      );
       ref.read(sosProvider.notifier).startSos(stream);
     } catch (e) {
       debugPrint("Error abriendo cámara: $e");
       // Intento sin video si la cámara falla
       try {
         final audioStream = await navigator.mediaDevices.getUserMedia({'audio': true, 'video': false});
+        _bindTrackLifecycleListeners(audioStream);
         _localStream = audioStream;
-        setState(() {
-          _isRendererInitialized = true;
-        });
+        if (mounted) {
+          setState(() {
+            _isRendererInitialized = true;
+          });
+        }
+        await SosNotifier.startNativeSosProtection(
+          hasCamera: false,
+          hasMicrophone: audioStream.getAudioTracks().isNotEmpty,
+        );
         ref.read(sosProvider.notifier).startSos(audioStream);
       } catch (_) {
+        await SosNotifier.startNativeSosProtection(hasCamera: false, hasMicrophone: false);
         ref.read(sosProvider.notifier).startSos(null);
       }
+    }
+  }
+
+  Future<void> _recoverMediaOnResume() async {
+    if (_sosStopped || _isRecoveringMedia) return;
+    _isRecoveringMedia = true;
+    try {
+      final stream = _localStream;
+      if (stream != null) {
+        for (final track in stream.getTracks()) {
+          track.enabled = true;
+        }
+
+        // En iOS, AVCaptureSession siempre es interrumpido por el sistema en segundo plano;
+        // en Android, solo re-adquirimos si una pista fue terminada por el OEM.
+        final bool isIosMobile = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+        if (isIosMobile) {
+          await Future.delayed(const Duration(milliseconds: 250));
+        }
+        if (_sosStopped) return;
+
+        if ((_videoTrackEnded || isIosMobile) && stream.getVideoTracks().isNotEmpty) {
+          try {
+            final oldVideo = stream.getVideoTracks().first;
+            final nextVideoStream = await navigator.mediaDevices.getUserMedia(<String, dynamic>{
+              'audio': false,
+              'video': {
+                'facingMode': _facingMode,
+                'width': {'ideal': 1280},
+                'height': {'ideal': 720},
+              },
+            });
+            if (nextVideoStream.getVideoTracks().isNotEmpty) {
+              final newVideo = nextVideoStream.getVideoTracks().first;
+              newVideo.enabled = true;
+              newVideo.onEnded = () => _videoTrackEnded = true;
+              await stream.removeTrack(oldVideo);
+              try {
+                oldVideo.stop();
+              } catch (_) {}
+              await stream.addTrack(newVideo);
+              await ref.read(sosProvider.notifier).replaceVideoTrack(newVideo);
+              _videoTrackEnded = false;
+            }
+          } catch (e) {
+            debugPrint('[SOS Resume] No se pudo reactivar pista de video: $e');
+          }
+        }
+
+        if (_audioTrackEnded && stream.getAudioTracks().isNotEmpty) {
+          try {
+            final oldAudio = stream.getAudioTracks().first;
+            final nextAudioStream = await navigator.mediaDevices.getUserMedia(<String, dynamic>{
+              'audio': true,
+              'video': false,
+            });
+            if (nextAudioStream.getAudioTracks().isNotEmpty) {
+              final newAudio = nextAudioStream.getAudioTracks().first;
+              newAudio.enabled = true;
+              newAudio.onEnded = () => _audioTrackEnded = true;
+              await stream.removeTrack(oldAudio);
+              try {
+                oldAudio.stop();
+              } catch (_) {}
+              await stream.addTrack(newAudio);
+              await ref.read(sosProvider.notifier).replaceAudioTrack(newAudio);
+              _audioTrackEnded = false;
+            }
+          } catch (e) {
+            debugPrint('[SOS Resume] No se pudo reactivar pista de audio: $e');
+          }
+        }
+
+        ref.read(sosProvider.notifier).updateLocalStream(stream);
+        if (!kIsWeb && _isRendererInitialized) {
+          _localRenderer.srcObject = stream;
+        }
+      }
+
+      await ref.read(sosProvider.notifier).onAppResumedDuringSos();
+      if (mounted) {
+        setState(() {});
+      }
+    } finally {
+      _isRecoveringMedia = false;
     }
   }
 
@@ -116,27 +282,35 @@ class _SosActiveViewState extends ConsumerState<SosActiveView> {
   }
 
   void _endSOS() {
-    if (kIsWeb) {
-      WakelockPlus.disable().catchError((_) {});
-    }
+    if (_sosStopped) return;
+    _sosStopped = true;
+    _releaseWakeLock();
     if (_localStream != null) {
       _localStream!.getTracks().forEach((track) => track.stop());
       _localStream = null;
     }
     _localRenderer.srcObject = null;
-    ref.read(sosProvider.notifier).endSos();
-    Navigator.of(context).pop();
+    final notifier = _sosNotifier ?? (mounted ? ref.read(sosProvider.notifier) : null);
+    notifier?.endSos();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   void dispose() {
-    if (kIsWeb) {
-      WakelockPlus.disable().catchError((_) {});
-    }
+    WidgetsBinding.instance.removeObserver(this);
+    _iosResumeSub?.cancel();
+    _releaseWakeLock();
     if (_localStream != null) {
       _localStream!.getTracks().forEach((track) => track.stop());
+      _localStream = null;
     }
     _localRenderer.dispose();
+    if (!_sosStopped) {
+      _sosStopped = true;
+      _sosNotifier?.endSos();
+    }
     super.dispose();
   }
 
@@ -185,7 +359,26 @@ class _SosActiveViewState extends ConsumerState<SosActiveView> {
       }
     });
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        if (sosState.isResolved) {
+          _endSOS();
+          return;
+        }
+        final messenger = ScaffoldMessenger.of(context);
+        final moved = await SosNotifier.moveAppToBackground();
+        if (!moved && mounted) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text('SOS activo. Usa "FINALIZAR EMERGENCIA" para detener la transmisión.'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: SafeArea(
         child: Column(
@@ -378,6 +571,7 @@ class _SosActiveViewState extends ConsumerState<SosActiveView> {
           ],
         ),
       ),
+    ),
     );
   }
 }

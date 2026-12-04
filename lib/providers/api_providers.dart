@@ -11,9 +11,27 @@ import '../services/citizen_auth_service.dart';
 
 const String _configuredBaseUrl = String.fromEnvironment('PALADIN_BASE_URL', defaultValue: '');
 
-String get baseUrl {
+String normalizeServerBaseUrl(String raw) {
+  final trimmed = raw.trim().replaceFirst(RegExp(r'/+$'), '');
+  if (trimmed.isEmpty) return '';
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null && uri.host.isNotEmpty) {
+      final portPart = uri.hasPort ? ':${uri.port}' : '';
+      return '${uri.scheme}://${uri.host}$portPart';
+    }
+    return trimmed;
+  }
+  final hostOnly = trimmed.split('/').first;
+  final bareHost = hostOnly.split(':').first.toLowerCase();
+  final isIpv4 = RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(bareHost);
+  final isLocal = bareHost == 'localhost' || bareHost == '127.0.0.1' || bareHost == '10.0.2.2';
+  return (isIpv4 || isLocal) ? 'http://$hostOnly' : 'https://$hostOnly';
+}
+
+String get compiledDefaultBaseUrl {
   if (_configuredBaseUrl.isNotEmpty) {
-    return _configuredBaseUrl.replaceFirst(RegExp(r'/+$'), '');
+    return normalizeServerBaseUrl(_configuredBaseUrl);
   }
   if (kIsWeb) {
     final uri = Uri.base;
@@ -23,10 +41,27 @@ String get baseUrl {
     return uri.origin;
   }
   if (kReleaseMode) {
-    return 'https://ia.paladin.com.pe';
+    return 'https://paladin.com.pe';
   }
   // En emulador Android o dispositivo (Desarrollo)
   return 'http://10.0.2.2:3000';
+}
+
+String get baseUrl {
+  if (kIsWeb) {
+    final qpServer = Uri.base.queryParameters['server'];
+    if (qpServer != null && qpServer.trim().isNotEmpty) {
+      final norm = normalizeServerBaseUrl(qpServer);
+      if (norm.isNotEmpty) return norm;
+    }
+    return compiledDefaultBaseUrl;
+  }
+  final overrideUrl = LocalStorageRepository().getServerBaseUrlOverrideSafe();
+  if (overrideUrl != null && overrideUrl.isNotEmpty) {
+    final norm = normalizeServerBaseUrl(overrideUrl);
+    if (norm.isNotEmpty) return norm;
+  }
+  return compiledDefaultBaseUrl;
 }
 
 String _normalizeForFilter(dynamic text) {

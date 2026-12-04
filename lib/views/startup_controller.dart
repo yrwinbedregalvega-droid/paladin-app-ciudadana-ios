@@ -6,7 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../main.dart';
 import '../repositories/local_storage_repository.dart';
 import '../providers/api_providers.dart';
+import '../services/citizen_auth_service.dart';
 import '../services/ios_push_service.dart';
+import '../services/websocket_service.dart';
 import 'main_navigation.dart';
 import 'permissions_screen.dart';
 
@@ -31,6 +33,7 @@ class _StartupControllerState extends ConsumerState<StartupController> {
     final hasCompletedOnboarding = LocalStorageRepository().getHasCompletedOnboarding();
     bool launchedFromAlertNotification = false;
 
+    bool serverChanged = false;
     if (kIsWeb) {
       final qp = Uri.base.queryParameters;
       if (qp['tab'] == 'alerts' || qp['play_siren'] == 'true') {
@@ -43,12 +46,37 @@ class _StartupControllerState extends ConsumerState<StartupController> {
         if (navTarget == 'alerts') {
           launchedFromAlertNotification = true;
         }
+        final serverLink = await platform.invokeMethod<String>('consumePendingServerLink');
+        if (serverLink != null && serverLink.trim().isNotEmpty) {
+          final norm = normalizeServerBaseUrl(serverLink);
+          if (norm.isNotEmpty) {
+            await LocalStorageRepository().setServerBaseUrlOverride(norm);
+            serverChanged = true;
+          }
+        }
       } catch (_) {}
     } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       final navTarget = await IosPushService().consumePendingNavigation();
       if (navTarget == 'alerts') {
         launchedFromAlertNotification = true;
       }
+      final serverLink = await IosPushService().consumePendingServerLink();
+      if (serverLink != null && serverLink.trim().isNotEmpty) {
+        final norm = normalizeServerBaseUrl(serverLink);
+        if (norm.isNotEmpty) {
+          await LocalStorageRepository().setServerBaseUrlOverride(norm);
+          serverChanged = true;
+        }
+      }
+    }
+
+    if (serverChanged) {
+      await CitizenAuthService().invalidateToken();
+      await CitizenAuthService().ensureSessionToken(baseUrl);
+      if (mounted) {
+        await ref.read(brandConfigProvider.notifier).refreshFromServer();
+      }
+      await WebsocketService().initConnection(baseUrl);
     }
 
     if (launchedFromAlertNotification && mounted) {

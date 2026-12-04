@@ -28,7 +28,7 @@ class AlertListenerService : Service() {
 
     private var eventSource: EventSource? = null
     
-    private var currentSseUrl: String = "https://ia.paladin.com.pe/ntfy/alertas_paladin/sse"
+    private var currentSseUrl: String = ""
 
     // Variables para el Retroceso Exponencial (Ahorro inteligente de batería)
     private var retryDelay = 5000L // Inicia en 5 segundos
@@ -37,13 +37,25 @@ class AlertListenerService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val defaultBase = getString(R.string.paladin_default_base_url).trim().trimEnd('/')
+            .ifBlank { "https://paladin.com.pe" }
+        val fallbackSse = "$defaultBase/ntfy/alertas_paladin/sse"
         val extraUrl = intent?.getStringExtra("sse_url")
-        if (!extraUrl.isNullOrBlank()) {
-            currentSseUrl = extraUrl
+        val nextUrl = if (!extraUrl.isNullOrBlank()) {
+            extraUrl.trim()
         } else {
             val saved = getSharedPreferences("paladin_native_prefs", MODE_PRIVATE)
                 .getString("sse_url", null)
-            if (!saved.isNullOrBlank()) currentSseUrl = saved
+            if (!saved.isNullOrBlank()) saved.trim() else fallbackSse
+        }
+        val urlChanged = currentSseUrl.isNotBlank() && currentSseUrl != nextUrl
+        currentSseUrl = nextUrl
+        if (urlChanged) {
+            try {
+                eventSource?.cancel()
+            } catch (_: Exception) {}
+            eventSource = null
+            retryDelay = 5000L
         }
         // 1. Iniciar como Foreground Service (Canal silencioso)
         try {

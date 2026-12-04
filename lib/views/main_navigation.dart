@@ -12,6 +12,7 @@ import '../services/push_service.dart';
 import '../services/web_capabilities.dart';
 import '../providers/api_providers.dart';
 import '../providers/providers.dart';
+import '../widgets/server_link_dialog.dart';
 import 'home_view.dart';
 import 'alerts_view.dart';
 import 'map_view.dart';
@@ -43,6 +44,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
   StreamSubscription? _welfareDispatchApprovedSub;
   StreamSubscription? _pushClickSub;
   StreamSubscription<String>? _iosNavSub;
+  StreamSubscription<String>? _iosServerLinkSub;
   String? _promptedUpdateVersion;
   bool _isUpdateDialogOpen = false;
 
@@ -68,6 +70,19 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     );
   }
 
+  Future<void> _applyIncomingServerLink(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return;
+    final res = await applyServerConnectionOverride(ref, trimmed);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: res.ok ? const Color(0xFF166534) : const Color(0xFFB91C1C),
+        content: Text(res.message),
+      ),
+    );
+  }
+
   Future<void> _consumeNativeNotificationNavigation() async {
     if (_isAndroidNative) {
       try {
@@ -77,6 +92,10 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
         } else if (target == 'welfare') {
           _openWelfareSection();
         }
+        final pendingLink = await _platformChannel.invokeMethod<String>('consumePendingServerLink');
+        if (pendingLink != null && pendingLink.trim().isNotEmpty) {
+          unawaited(_applyIncomingServerLink(pendingLink));
+        }
       } catch (_) {}
     } else if (_isIosNative) {
       final target = await IosPushService().consumePendingNavigation();
@@ -84,6 +103,10 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
         _openAlertsSection();
       } else if (target == 'welfare') {
         _openWelfareSection();
+      }
+      final pendingLink = await IosPushService().consumePendingServerLink();
+      if (pendingLink != null && pendingLink.trim().isNotEmpty) {
+        unawaited(_applyIncomingServerLink(pendingLink));
       }
     }
   }
@@ -115,6 +138,11 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
             await _platformChannel.invokeMethod('clearPendingNavigation');
           } catch (_) {}
           _openWelfareSection();
+        } else if (call.method == 'linkServerUrl') {
+          final serverUrl = call.arguments?.toString().trim();
+          if (serverUrl != null && serverUrl.isNotEmpty) {
+            unawaited(_applyIncomingServerLink(serverUrl));
+          }
         }
       });
     } else if (kIsWeb) {
@@ -135,6 +163,9 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
         } else {
           _openAlertsSection();
         }
+      });
+      _iosServerLinkSub = IosPushService().onServerLink.listen((serverUrl) {
+        unawaited(_applyIncomingServerLink(serverUrl));
       });
     }
 
@@ -328,6 +359,7 @@ class _MainNavigationState extends ConsumerState<MainNavigation> with WidgetsBin
     _welfareDispatchApprovedSub?.cancel();
     _pushClickSub?.cancel();
     _iosNavSub?.cancel();
+    _iosServerLinkSub?.cancel();
     super.dispose();
   }
 

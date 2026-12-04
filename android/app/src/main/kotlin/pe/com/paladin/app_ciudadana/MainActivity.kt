@@ -2,6 +2,7 @@ package pe.com.paladin.app_ciudadana
 
 import android.content.Intent
 import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -40,6 +41,30 @@ class MainActivity : FlutterActivity() {
     private var methodChannel: MethodChannel? = null
     @Volatile
     private var pendingNavigation: String? = null
+    @Volatile
+    private var pendingServerLink: String? = null
+
+    private fun extractServerLinkFromIntent(incomingIntent: Intent?): String? {
+        val uri = incomingIntent?.data ?: return null
+        if (!uri.scheme.equals("paladinciudadana", ignoreCase = true)) return null
+        val raw = uri.getQueryParameter("server") ?: uri.getQueryParameter("url") ?: return null
+        val clean = raw.trim()
+        return clean.takeIf { it.isNotEmpty() }
+    }
+
+    private fun handleDeepLinkIntent(incomingIntent: Intent?, notifyFlutterNow: Boolean) {
+        val serverUrl = extractServerLinkFromIntent(incomingIntent) ?: return
+        incomingIntent?.data = null
+        pendingServerLink = serverUrl
+        if (notifyFlutterNow) {
+            val ch = methodChannel
+            if (ch != null) {
+                runOnUiThread {
+                    ch.invokeMethod("linkServerUrl", serverUrl)
+                }
+            }
+        }
+    }
 
     private fun handleNotificationIntent(incomingIntent: Intent?, notifyFlutterNow: Boolean) {
         if (incomingIntent == null) return
@@ -95,6 +120,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         handleNotificationIntent(intent, notifyFlutterNow = false)
+        handleDeepLinkIntent(intent, notifyFlutterNow = false)
         applySystemBarColors()
     }
 
@@ -102,6 +128,7 @@ class MainActivity : FlutterActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         handleNotificationIntent(intent, notifyFlutterNow = true)
+        handleDeepLinkIntent(intent, notifyFlutterNow = true)
     }
 
     override fun onResume() {
@@ -339,6 +366,11 @@ class MainActivity : FlutterActivity() {
                     pendingNavigation = null
                     result.success(target)
                 }
+                "consumePendingServerLink" -> {
+                    val link = pendingServerLink
+                    pendingServerLink = null
+                    result.success(link)
+                }
                 "getAppVersion" -> {
                     try {
                         val pInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -480,6 +512,46 @@ class MainActivity : FlutterActivity() {
                         Log.w("MainActivity", "Error stopping welfare monitor: ${e.message}")
                         result.success(false)
                     }
+                }
+                "startSosForeground" -> {
+                    try {
+                        val alertId = call.argument<String>("alertId")?.trim().orEmpty()
+                        val hasCamera = call.argument<Boolean>("hasCamera") ?: true
+                        val hasMicrophone = call.argument<Boolean>("hasMicrophone") ?: true
+                        val serviceIntent = Intent(this, SosForegroundService::class.java).apply {
+                            action = SosForegroundService.ACTION_START
+                            if (alertId.isNotEmpty()) {
+                                putExtra(SosForegroundService.EXTRA_ALERT_ID, alertId)
+                            }
+                            putExtra(SosForegroundService.EXTRA_HAS_CAMERA, hasCamera)
+                            putExtra(SosForegroundService.EXTRA_HAS_MICROPHONE, hasMicrophone)
+                        }
+                        ContextCompat.startForegroundService(this, serviceIntent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        Log.e("MainActivity", "Error starting SOS foreground service", e)
+                        result.success(false)
+                    }
+                }
+                "stopSosForeground" -> {
+                    try {
+                        val serviceIntent = Intent(this, SosForegroundService::class.java).apply {
+                            action = SosForegroundService.ACTION_STOP
+                        }
+                        startService(serviceIntent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "Error stopping SOS foreground service: ${e.message}")
+                        result.success(false)
+                    }
+                }
+                "moveTaskToBack" -> {
+                    val moved = try {
+                        moveTaskToBack(true)
+                    } catch (_: Exception) {
+                        false
+                    }
+                    result.success(moved)
                 }
                 else -> result.notImplemented()
             }

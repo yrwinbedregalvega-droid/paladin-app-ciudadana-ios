@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
 import '../providers/api_providers.dart';
+import '../widgets/server_link_dialog.dart';
 
 class ProfileView extends ConsumerStatefulWidget {
   const ProfileView({super.key});
@@ -419,6 +421,48 @@ class _PersonalDataTabState extends ConsumerState<PersonalDataTab> {
               ),
             ),
           ),
+          if (!kIsWeb) ...[
+            const SizedBox(height: 22),
+            const Divider(),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blueGrey.withOpacity(0.06),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.blueGrey.withOpacity(0.22)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.dns_outlined, color: primaryColor, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          brandConfig.institutionName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          baseUrl,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 11.5, color: Colors.blueGrey),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => showServerLinkDialog(context, ref),
+                    child: const Text('Cambiar'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

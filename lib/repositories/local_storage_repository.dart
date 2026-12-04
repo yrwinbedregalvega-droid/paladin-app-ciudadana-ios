@@ -20,6 +20,7 @@ class LocalStorageRepository {
   static const String _keyContacts = 'emergencyContacts';
   static const String _keyToken = 'citizenAuthToken';
   static const String _keyOfflineQueue = 'dilOfflineEmergencyQueue';
+  static const String _keyServerBaseUrlOverride = 'serverBaseUrlOverride';
 
   SharedPreferences? _prefs;
   String? _cachedCitizenAuthToken;
@@ -310,5 +311,26 @@ class LocalStorageRepository {
     try {
       await _prefs!.remove('activeWelfareCache');
     } catch (_) {}
+  }
+
+  // --- Runtime Server URL Override (para vincular paquetes genéricos/IPA o cambiar de Central) ---
+
+  String? getServerBaseUrlOverrideSafe() {
+    try {
+      final raw = _prefs?.getString(_keyServerBaseUrlOverride)?.trim();
+      return (raw != null && raw.isNotEmpty) ? raw : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> setServerBaseUrlOverride(String? url) async {
+    if (_prefs == null) return;
+    final clean = url?.trim().replaceFirst(RegExp(r'/+$'), '');
+    if (clean == null || clean.isEmpty) {
+      await _prefs!.remove(_keyServerBaseUrlOverride);
+    } else {
+      await _prefs!.setString(_keyServerBaseUrlOverride, clean);
+    }
   }
 }

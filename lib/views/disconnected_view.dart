@@ -7,6 +7,7 @@ import '../providers/api_providers.dart';
 import '../services/ios_push_service.dart';
 import '../services/web_capabilities.dart';
 import '../services/websocket_service.dart';
+import '../widgets/server_link_dialog.dart';
 import 'main_navigation.dart';
 import 'stub_reload.dart' if (dart.library.js_interop) 'web_reload.dart';
 
@@ -153,7 +154,20 @@ class DisconnectedView extends ConsumerWidget {
                   elevation: 0,
                 ),
               ),
-              const SizedBox(height: 32),
+              if (!kIsWeb) ...[
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => showServerLinkDialog(context, ref),
+                  icon: const Icon(Icons.dns_outlined, size: 17),
+                  label: Text(
+                    'Servidor: $baseUrl (Cambiar)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12.5),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 16),
             ],
           ),
         ),

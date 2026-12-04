@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -597,5 +598,81 @@ void main() {
 
     expect(find.text('Actualización Disponible'), findsNothing);
     expect(find.text('Nueva versión disponible (v3.1.0)'), findsOneWidget);
+  });
+
+  test('normalizeServerBaseUrl and runtime override handle HTTPS domains and HTTP IPs', () async {
+    expect(normalizeServerBaseUrl('paladin.com.pe'), 'https://paladin.com.pe');
+    expect(normalizeServerBaseUrl('https://paladin.com.pe/central/'), 'https://paladin.com.pe');
+    expect(normalizeServerBaseUrl('200.48.10.20'), 'http://200.48.10.20');
+    expect(normalizeServerBaseUrl('http://192.168.1.50:8080/'), 'http://192.168.1.50:8080');
+    expect(normalizeServerBaseUrl('https://192.168.1.50:8443/'), 'https://192.168.1.50:8443');
+
+    SharedPreferences.setMockInitialValues({});
+    await LocalStorageRepository().init();
+    await LocalStorageRepository().setServerBaseUrlOverride('http://192.168.1.99');
+    expect(baseUrl, 'http://192.168.1.99');
+
+    await LocalStorageRepository().setServerBaseUrlOverride(null);
+    expect(LocalStorageRepository().getServerBaseUrlOverrideSafe(), isNull);
+  });
+
+  test('SOS foreground protection and iOS audio session channels invoke native guards cleanly', () async {
+    final List<MethodCall> androidCalls = <MethodCall>[];
+    final List<MethodCall> iosCalls = <MethodCall>[];
+    final List<MethodCall> webrtcCalls = <MethodCall>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+    messenger.setMockMethodCallHandler(const MethodChannel('com.paladin/app'), (call) async {
+      androidCalls.add(call);
+      if (call.method == 'moveTaskToBack') return true;
+      return true;
+    });
+    messenger.setMockMethodCallHandler(const MethodChannel('com.paladin/ios_push'), (call) async {
+      iosCalls.add(call);
+      return true;
+    });
+    messenger.setMockMethodCallHandler(const MethodChannel('FlutterWebRTC.Method'), (call) async {
+      webrtcCalls.add(call);
+      return null;
+    });
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(const MethodChannel('com.paladin/app'), null);
+      messenger.setMockMethodCallHandler(const MethodChannel('com.paladin/ios_push'), null);
+      messenger.setMockMethodCallHandler(const MethodChannel('FlutterWebRTC.Method'), null);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    await SosNotifier.configureNativeSosAudio();
+    await SosNotifier.startNativeSosProtection(
+      alertId: '777',
+      hasCamera: true,
+      hasMicrophone: true,
+    );
+    final moved = await SosNotifier.moveAppToBackground();
+    await SosNotifier.stopNativeSosProtection();
+
+    expect(moved, isTrue);
+    if (Platform.isAndroid) {
+      expect(webrtcCalls.any((c) => c.method == 'setAndroidAudioConfiguration'), isTrue);
+    }
+    expect(
+      androidCalls.map((c) => c.method),
+      containsAllInOrder(<String>['startSosForeground', 'moveTaskToBack', 'stopSosForeground']),
+    );
+    final startArgs = Map<String, dynamic>.from(androidCalls.first.arguments as Map);
+    expect(startArgs['alertId'], '777');
+    expect(startArgs['hasCamera'], isTrue);
+    expect(startArgs['hasMicrophone'], isTrue);
+
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    await SosNotifier.configureNativeSosAudio();
+    await SosNotifier.startNativeSosProtection(alertId: '777', hasCamera: true, hasMicrophone: true);
+    await SosNotifier.stopNativeSosProtection();
+
+    expect(
+      iosCalls.map((c) => c.method),
+      containsAllInOrder(<String>['startSosSession', 'stopSosSession']),
+    );
   });
 }

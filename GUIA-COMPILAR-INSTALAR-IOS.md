@@ -17,7 +17,7 @@ No necesitas tener una Mac propia para compilar el `.ipa`:
      *(Usa `.\subir-ciudadana-github.ps1 -StatusOnly` en cualquier momento para verificar si hay cambios locales sin subir o revisar las últimas ejecuciones en GitHub Actions; con `gh` autenticado o `$env:GITHUB_TOKEN` también acepta `-TriggerWorkflow` para lanzar el workflow sin abrir el navegador).*
 2. En GitHub entra a la pestaña **Actions → Build App Ciudadana iOS (.ipa)**.
 3. Haz clic en **Run workflow**:
-   * En **`paladin_base_url`** deja `https://ia.paladin.com.pe` (o coloca el dominio HTTPS de tu servidor).
+   * En **`paladin_base_url`** deja `https://paladin.com.pe` (o coloca el dominio HTTPS / IP de tu servidor).
    * En **`enable_apns`** déjalo **desmarcado (`false`)** si vas a instalar gratis con **Sideloadly / AltServer** (Apple ID gratuito). Solo márcalo en **`true`** al generar la versión oficial firmada con **Apple Developer de una Municipalidad** para habilitar notificaciones *Push* en segundo plano y con la app cerrada.
    * En **`runner_label`** deja **`macos-15-intel`** (predeterminado) para evitar colas o cancelaciones por saturación en los runners `macOS arm64` (`macos-latest` / `macos-15` siguen disponibles en la lista si prefieres compilar en Apple Silicon).
 4. Espera unos minutos a que finalice el flujo en el runner macOS elegido.
@@ -47,8 +47,11 @@ Apple permite firmar e instalar aplicaciones propias usando un **Apple ID gratui
 ### Limitaciones de Apple con cuenta gratuita (*Personal Team*)
 * **Duración de 7 días:** pasado ese plazo, iOS deja de abrir la app hasta volver a firmarla/refrescarla.
 * **Sin Push nativo (APNs):** Apple bloquea las notificaciones *Push* en segundo plano en perfiles gratuitos. El botón SOS, GPS en vivo, mapa MapLibre, transmisión WebRTC de video/audio, reportes y alertas en vivo mientras la app está abierta funcionan con normalidad.
-* **Demos sin cables:** para mostrar la app a clientes en cualquier iPhone sin caducidad ni cables, también puedes abrir `https://ia.paladin.com.pe/ciudadana/` en Safari y tocar **Compartir → Añadir a pantalla de inicio** (PWA), la cual recibe automáticamente el ícono dinámico `apple-touch-icon.png` configurado en Marca Blanca.
-* **Íconos y avisos de actualización:** tanto el `.ipa` nativo (`AppIcon.appiconset` sobre `#020617`) como la PWA mantienen el tamaño visual unificado con **App Serenazgo**. Si la Central publica una versión superior (`GET /api/ciudadana/version`), la app mostrará un aviso para reinstalar el `.ipa` actualizado (o recargar la PWA en Safari).
+* **Demos sin cables:** para mostrar la app a clientes en cualquier iPhone sin caducidad ni cables, también puedes abrir `https://paladin.com.pe/ciudadana/` en Safari y tocar **Compartir → Añadir a pantalla de inicio** (PWA), la cual recibe automáticamente el ícono dinámico `apple-touch-icon.png` configurado en Marca Blanca.
+* **Cambiar de servidor sin recompilar el `.ipa`:** si instalas el `.ipa` compilado con una URL por defecto distinta a la de otro servidor/municipalidad, puedes re-vincularlo directamente en el iPhone mediante:
+  * El enlace profundo `paladinciudadana://vincular?server=https://servidor-cliente.gob.pe` (o `http://IP_SERVIDOR`).
+  * Manualmente dentro de la app desde **Mi Perfil → Cambiar**, desde la pantalla inicial de permisos (`Servidor: ...`) o desde la pantalla de desconexión (`Servidor: ... (Cambiar)`).
+* **Íconos y avisos de actualización:** tanto el `.ipa` nativo (`AppIcon.appiconset` sobre `#020617`) como la PWA mantienen el tamaño visual unificado con **App Serenazgo**. Si la Central publica una versión superior (`GET /api/ciudadana/version`), la app mostrará un aviso para reinstalar el `.ipa` actualizado (o recargar la PWA en Safari). Si colocas el `.ipa` en `E:\paladin\public\ios\`, Caddy también lo expone en `/ios/<archivo>.ipa`.
 
 ---
 
@@ -67,7 +70,7 @@ cd ios && pod install --repo-update && cd ..
   2. En *Signing & Capabilities* selecciona tu **Apple ID** (*Personal Team*) y un *Bundle Identifier* único (ej. `pe.com.paladin.appCiudadana`).
   3. Ejecuta:
      ```bash
-     flutter run --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe
+     flutter run --release --dart-define=PALADIN_BASE_URL=https://paladin.com.pe
      ```
 * **Publicación oficial para una Municipalidad (App Store):**
   1. La Municipalidad debe contar con cuenta **Apple Developer Program** como **Organización** (con código D-U-N-S gratuito; las entidades gubernamentales con apps gratuitas pueden solicitar la exoneración anual *Apple Developer Program Membership Fee Waiver* si Apple la habilita para su entidad).
@@ -86,5 +89,5 @@ cd ios && pod install --repo-update && cd ..
        Mientras esas variables estén vacías, el módulo APNs del servidor (`backend/apns_push.js` + `POST /api/push/ios/register`) queda en espera sin afectar Android (`ntfy`), la PWA Web ni la Central.
   3. Genera el `.ipa` oficial firmado (asegúrate de tener sincronizada la versión entre `pubspec.yaml` y `lib/services/app_update_service.dart`):
      ```bash
-     flutter build ipa --release --dart-define=PALADIN_BASE_URL=https://ia.paladin.com.pe
+     flutter build ipa --release --dart-define=PALADIN_BASE_URL=https://paladin.com.pe
      ```
